@@ -1,0 +1,19 @@
+# Render.com blueprint (free tier). Set OPENAI_API_KEY in the dashboard as a secret.
+services:
+  - type: web
+    name: niko-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: OPENAI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: DEFAULT_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_API_KEY
+        sync: false   # set this securely in the Render dashboard
+      - key: NIKO_APP_TOKEN
+        sync: false
+      - key: RATE_LIMIT_PER_MIN
+        value: "30"

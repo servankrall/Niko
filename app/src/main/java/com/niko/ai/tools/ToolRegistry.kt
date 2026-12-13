@@ -1,0 +1,26 @@
+package com.niko.ai.tools
+
+import com.niko.ai.offline.AppTarget
+
+/**
+ * Security allowlist for actions Niko may take (Part 15). No action runs unless its id is
+ * registered here, and parameters are validated against the registry. This is the single
+ * gate the executor and (future) AI tool-calling must pass through — nothing arbitrary runs.
+ */
+object ToolRegistry {
+
+    enum class ToolId {
+        OPEN_APP, SET_REMINDER, SHOW_REMINDERS, SHOW_PROJECTS, REMEMBER_NOTE,
+        READ_TIME, READ_DATE, CALCULATE, READ_BATTERY, READ_STORAGE, READ_NETWORK,
+        TOGGLE_FLASHLIGHT, OPEN_NOTES, TOGGLE_CONNECTIVITY, CAPABILITIES,
+    }
+
+    private val allowed: Set<ToolId> = ToolId.entries.toSet()
+
+    /** Only these external apps may be launched automatically. */
+    private val allowedAppTargets: Set<AppTarget> = AppTarget.entries.toSet()
+
+    fun isAllowed(id: ToolId): Boolean = id in allowed
+
+    fun isAppTargetAllowed(target: AppTarget): Boolean = target in allowedAppTargets
+}

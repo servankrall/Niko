@@ -1,0 +1,65 @@
+# Configuration & Settings
+
+All configuration lives in the in-app **Settings** screen and is stored locally
+with **DataStore** (preferences). Secrets (API keys, backend tokens) are stored
+separately and encrypted with the **Android Keystore**, never in plain DataStore
+and never in the APK.
+
+## Settings reference
+
+| Setting | What it does | Default |
+|---------|--------------|---------|
+| **Assistant name** | Display name Niko uses for itself. | `Niko` |
+| **User name** | How Niko addresses you. | empty |
+| **Voice (TTS)** | Picks among the Turkish voices your device's TTS engine reports. | system default |
+| **Speech rate** | Speed of spoken replies. | 1.0× |
+| **Response length** | SHORT / MEDIUM / LONG hint passed to the AI persona. | MEDIUM |
+| **Personality** | WITTY / PROFESSIONAL / WARM tone for the persona. | WITTY |
+| **Language** | UI/voice language. Turkish is the primary target. | Turkish |
+| **Theme** | Force dark (recommended for the orb) or follow system. | Dark |
+| **AI provider** | NONE / Niko backend / OpenAI-compatible. See below. | NONE |
+| **Offline mode** | Forces Niko to stay offline even with a network. | off |
+| **Notifications** | Master toggle for reminder notifications. | on |
+
+> Changing the voice, rate and personality takes effect on the **next** spoken
+> reply. The theme change applies immediately.
+
+## AI provider configuration
+
+The provider is **NONE** until you choose one. With NONE (or any unconfigured
+provider), Niko answers conversational questions with an honest message asking
+you to configure a provider — it does not fabricate answers. Offline commands
+still work.
+
+Two provider types are supported:
+
+1. **Niko backend** — point the app at your deployed FastAPI service (see
+   [AI_PROVIDERS.md](AI_PROVIDERS.md)). The AI key stays on the server.
+2. **OpenAI-compatible** — any endpoint that implements
+   `POST /v1/chat/completions` with SSE streaming (OpenAI, local LLM servers,
+   compatible gateways). You provide the base URL, model id, and API key.
+
+### Where secrets go
+
+| Secret | Stored as | Location |
+|--------|-----------|----------|
+| OpenAI-compatible API key | `SecureStore` key `API_KEY` | Android Keystore (AES/GCM) |
+| Backend auth token | `SecureStore` key `BACKEND_TOKEN` | Android Keystore (AES/GCM) |
+
+Clearing a secret in Settings wipes it from the Keystore. Secrets are never
+logged — the OkHttp logging interceptor is set to `BASIC` and only in debug
+builds.
+
+## Memory management
+
+The **Memory** screen lets you view, add, edit and delete what Niko remembers
+(profile facts, preferences, projects, goals, notes). Niko does **not**
+auto-store sensitive information; durable facts are added through the memory
+screen or explicit "not al" / "aklında tut" commands.
+
+## Resetting
+
+- **Clear a secret:** Settings → provider section → clear field.
+- **Delete memories:** Memory screen → delete individual entries.
+- **Full reset:** uninstall the app (wipes the Room DB, DataStore and Keystore
+  entries for `com.niko.ai`).

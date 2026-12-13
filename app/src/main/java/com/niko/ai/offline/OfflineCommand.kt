@@ -1,0 +1,50 @@
+package com.niko.ai.offline
+
+import com.niko.ai.domain.model.RepeatMode
+import com.niko.ai.domain.model.ResponseSource
+
+/** External app targets Niko can open via official Android intents / app categories. */
+enum class AppTarget {
+    CALCULATOR, CALENDAR, BROWSER, MAPS, MUSIC, MESSAGING, CONTACTS, EMAIL,
+    GALLERY, CAMERA, SETTINGS, PHONE, CLOCK, PLAYSTORE,
+    WHATSAPP, YOUTUBE, INSTAGRAM, SPOTIFY,
+}
+
+/**
+ * Commands Niko can fully handle on-device, with no LLM and no internet (Part 5 & 6).
+ * The parser maps Turkish utterances to these; the executor performs the real action.
+ */
+sealed interface OfflineCommand {
+    data object TimeQuery : OfflineCommand
+    data object DateQuery : OfflineCommand
+    data object OpenNotes : OfflineCommand
+    data class Calculate(val expression: String) : OfflineCommand
+    data class CreateReminder(
+        val title: String,
+        val triggerAt: Long,
+        val whenLabel: String,
+        val repeat: RepeatMode,
+    ) : OfflineCommand
+    data object ShowReminders : OfflineCommand
+    data object ShowProjects : OfflineCommand
+    data class RememberNote(val content: String) : OfflineCommand
+    data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
+    data object GoOffline : OfflineCommand
+    data object GoOnline : OfflineCommand
+    data class Flashlight(val on: Boolean) : OfflineCommand
+    data object BatteryQuery : OfflineCommand
+    data object StorageQuery : OfflineCommand
+    data object NetworkQuery : OfflineCommand
+    data object Capabilities : OfflineCommand
+}
+
+/**
+ * Result of executing an offline command; shown in the UI and spoken by TTS.
+ * [navTarget] optionally asks the UI to navigate to an in-app screen ("memory", "reminders").
+ */
+data class CommandResult(
+    val text: String,
+    val source: ResponseSource = ResponseSource.OFFLINE,
+    val success: Boolean = true,
+    val navTarget: String? = null,
+)

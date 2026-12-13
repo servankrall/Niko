@@ -1,0 +1,293 @@
+package com.niko.ai.presentation.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.niko.ai.BuildConfig
+import com.niko.ai.domain.model.NikoSettings
+import com.niko.ai.domain.model.Personality
+import com.niko.ai.domain.model.ProviderType
+import com.niko.ai.domain.model.ResponseLength
+import com.niko.ai.presentation.common.NikoScaffold
+import com.niko.ai.presentation.theme.NikoSuccess
+import com.niko.ai.presentation.theme.NikoViolet
+
+@Composable
+fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val hasApiKey by vm.hasApiKey.collectAsStateWithLifecycle()
+    val hasBackendToken by vm.hasBackendToken.collectAsStateWithLifecycle()
+
+    NikoScaffold(title = "Ayarlar", onBack = onBack) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // --- Profile ---
+            SectionTitle("Profil")
+            EditableSetting("Asistanın adı", settings.assistantName) { v -> vm.update { it.copy(assistantName = v) } }
+            EditableSetting("Senin adın", settings.userName) { v -> vm.update { it.copy(userName = v) } }
+
+            // --- Personality & responses ---
+            SectionTitle("Kişilik ve yanıtlar")
+            Text("Kişilik", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Personality.entries.forEach { p ->
+                RadioRow(label = personalityLabel(p), selected = settings.personality == p) {
+                    vm.update { it.copy(personality = p) }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("Yanıt uzunluğu", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ResponseLength.entries.forEach { r ->
+                RadioRow(label = lengthLabel(r), selected = settings.responseLength == r) {
+                    vm.update { it.copy(responseLength = r) }
+                }
+            }
+
+            // --- Voice ---
+            SectionTitle("Ses")
+            SliderRow("Konuşma hızı", settings.speechRate, 0.5f, 2.0f) { v -> vm.update { it.copy(speechRate = v) } }
+            SliderRow("Ses tonu", settings.speechPitch, 0.5f, 2.0f) { v -> vm.update { it.copy(speechPitch = v) } }
+            VoicePicker(current = settings.ttsVoice, loadVoices = { vm.turkishVoiceNames() }) { v ->
+                vm.update { it.copy(ttsVoice = v) }
+            }
+            Button(
+                onClick = { vm.speakSample() },
+                colors = ButtonDefaults.buttonColors(containerColor = NikoViolet),
+            ) { Text("Sesi dene") }
+
+            // --- AI provider ---
+            SectionTitle("Yapay Zekâ Sağlayıcısı")
+            Text(
+                "Niko çevrimdışı temel komutları anahtar olmadan çalıştırır. Sohbet ve araştırma için bir " +
+                    "sağlayıcı seç. Ücretli bir servisi yalnızca sen açıkça yapılandırırsan kullanır.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ProviderType.entries.forEach { pt ->
+                RadioRow(label = providerLabel(pt), selected = settings.providerType == pt) {
+                    vm.update { it.copy(providerType = pt) }
+                }
+            }
+
+            when (settings.providerType) {
+                ProviderType.NIKO_BACKEND -> {
+                    EditableSetting("Backend adresi (https://...)", settings.backendBaseUrl) { v ->
+                        vm.update { it.copy(backendBaseUrl = v) }
+                    }
+                    SecretField(
+                        label = "Backend token (opsiyonel)",
+                        saved = hasBackendToken,
+                        onSave = { vm.saveBackendToken(it) },
+                        onClear = { vm.clearBackendToken() },
+                    )
+                }
+                ProviderType.OPENAI_COMPATIBLE -> {
+                    EditableSetting("API adresi", settings.openAiBaseUrl) { v -> vm.update { it.copy(openAiBaseUrl = v) } }
+                    EditableSetting("Model", settings.openAiModel) { v -> vm.update { it.copy(openAiModel = v) } }
+                    SecretField(
+                        label = "API anahtarı",
+                        saved = hasApiKey,
+                        onSave = { vm.saveApiKey(it) },
+                        onClear = { vm.clearApiKey() },
+                    )
+                }
+                ProviderType.NONE -> Unit
+            }
+
+            // --- Mode & theme ---
+            SectionTitle("Mod ve görünüm")
+            SwitchRow("Yalnızca çevrimdışı mod", settings.offlineOnly) { v -> vm.update { it.copy(offlineOnly = v) } }
+            SwitchRow("Koyu tema", settings.forceDark) { v -> vm.update { it.copy(forceDark = v) } }
+            SwitchRow(
+                label = "Uyandırma sözcüğü (\"Hey Niko\") — yakında",
+                checked = false,
+                enabled = false,
+            ) {}
+
+            // --- Privacy & about ---
+            SectionTitle("Gizlilik")
+            Text(
+                "Hafıza ve sohbet geçmişi yalnızca cihazında saklanır. API anahtarın Android Keystore ile " +
+                    "şifrelenir ve kayıtlara yazılmaz. Hafızayı ve geçmişi ilgili ekranlardan silebilirsin.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            SectionTitle("Hakkında")
+            Text(
+                "Niko v${BuildConfig.VERSION_NAME}\nTürkçe, sesli, kişisel yapay zekâ asistanı.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Spacer(Modifier.height(10.dp))
+    Text(text, style = MaterialTheme.typography.titleMedium, color = NikoViolet)
+    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+    Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun EditableSetting(label: String, persisted: String, onChange: (String) -> Unit) {
+    var local by remember { mutableStateOf(persisted) }
+    var edited by remember { mutableStateOf(false) }
+    LaunchedEffect(persisted) { if (!edited) local = persisted }
+    OutlinedTextField(
+        value = local,
+        onValueChange = { local = it; edited = true; onChange(it) },
+        label = { Text(label) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SecretField(label: String, saved: Boolean, onSave: (String) -> Unit, onClear: () -> Unit) {
+    var local by remember { mutableStateOf("") }
+    Column {
+        OutlinedTextField(
+            value = local,
+            onValueChange = { local = it },
+            label = { Text(if (saved) "$label (kayıtlı ✓)" else label) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { if (local.isNotBlank()) { onSave(local); local = "" } }) { Text("Kaydet") }
+            if (saved) TextButton(onClick = { onClear() }) { Text("Sil") }
+        }
+    }
+}
+
+@Composable
+private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+@Composable
+private fun SliderRow(label: String, value: Float, min: Float, max: Float, onCommit: (Float) -> Unit) {
+    var local by remember { mutableStateOf(value) }
+    LaunchedEffect(value) { local = value }
+    Column {
+        Row {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text(String.format("%.1fx", local), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(
+            value = local,
+            onValueChange = { local = it },
+            onValueChangeFinished = { onCommit(local) },
+            valueRange = min..max,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VoicePicker(current: String, loadVoices: () -> List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var voices by remember { mutableStateOf<List<String>>(emptyList()) }
+    val displayed = if (current.isBlank()) "Sistem varsayılanı" else current
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = {
+            expanded = it
+            if (it) voices = loadVoices()
+        },
+    ) {
+        OutlinedTextField(
+            value = displayed,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Ses") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor().fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Sistem varsayılanı") }, onClick = { onSelect(""); expanded = false })
+            voices.forEach { v ->
+                DropdownMenuItem(text = { Text(v) }, onClick = { onSelect(v); expanded = false })
+            }
+            if (voices.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("Türkçe ses bulunamadı", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    onClick = { expanded = false },
+                )
+            }
+        }
+    }
+}
+
+private fun personalityLabel(p: Personality): String = when (p) {
+    Personality.WITTY -> "Esprili"
+    Personality.PROFESSIONAL -> "Profesyonel"
+    Personality.WARM -> "Sıcak"
+}
+
+private fun lengthLabel(r: ResponseLength): String = when (r) {
+    ResponseLength.SHORT -> "Kısa"
+    ResponseLength.MEDIUM -> "Orta"
+    ResponseLength.LONG -> "Uzun"
+}
+
+private fun providerLabel(pt: ProviderType): String = when (pt) {
+    ProviderType.NONE -> "Yok (yalnızca çevrimdışı)"
+    ProviderType.NIKO_BACKEND -> "Niko Backend (önerilen)"
+    ProviderType.OPENAI_COMPATIBLE -> "OpenAI-uyumlu (kendi anahtarın)"
+}

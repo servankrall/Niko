@@ -1,0 +1,106 @@
+# Niko AI
+
+**Türkçe öncelikli, sesle çalışan bir Android yapay zekâ asistanı.**
+Derin siyah arka plan, mor ışıltılı ve canlı çizilen bir "orb" (küre), gerçek
+Türkçe konuşma tanıma/sentezi, çevrimiçi yapay zekâ ve internet olmadan da
+çalışan temel komutlar.
+
+> Niko, "Taşacak Bu Deniz" dizisindeki kurgusal asistandan **ilham alır**, ancak
+> tamamen **özgün** bir üründür: telif içeren karakter görselleri kopyalanmaz ve
+> hiçbir oyuncunun sesi taklit edilmez. Tüm sistemler gerçek ve çalışır
+> durumdadır.
+
+---
+
+## What this is (and what it is not)
+
+Niko is a **real, working** Android app, not a mockup. Every feature either
+connects to a real Android system or clearly tells the user it is unavailable:
+
+- The orb is **drawn natively** on a Compose `Canvas` with animations — it is not
+  a static image or a GIF.
+- Voice input uses the **Android `SpeechRecognizer`**; voice output uses the
+  **Android `TextToSpeech`** engine (free, on-device where the OS provides it).
+- Online AI goes through a **provider interface**. Until you configure a provider
+  in Settings, Niko **says so honestly** instead of inventing answers.
+- Offline commands run through a **rule-based Turkish parser** with no network and
+  no LLM.
+- Reminders are real **`WorkManager`** jobs that survive reboot and post real
+  notifications.
+- API keys are **never bundled in the APK**. They are stored with the **Android
+  Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
+
+If something cannot be done yet, Niko tells you — it never fakes success.
+
+---
+
+## Repository layout
+
+```
+Niko/
+├── app/                      # Android application (Kotlin, Jetpack Compose)
+│   └── src/main/java/com/niko/ai/
+│       ├── presentation/     # UI: orb, screens, theme, navigation (MVVM)
+│       ├── domain/           # Models, AI types, repository interfaces
+│       ├── data/             # Room, DataStore, repository implementations
+│       ├── intelligence/     # AI providers, SSE streaming, persona, router
+│       ├── voice/            # SpeechRecognizer + TextToSpeech managers
+│       ├── offline/          # Turkish command parser + executor + calculator
+│       ├── memory/           # (domain models live under domain/data)
+│       ├── tools/            # Android integrations (intents, flashlight, …)
+│       ├── background/       # WorkManager reminders + boot receiver
+│       ├── security/         # Keystore-backed secret store
+│       └── di/               # Manual dependency container (service locator)
+├── backend/                  # Optional Python FastAPI proxy (keys stay server-side)
+└── docs/                     # Full documentation (see below)
+```
+
+## Documentation
+
+| Topic | File |
+|-------|------|
+| Build & install the APK | [docs/INSTALL.md](docs/INSTALL.md) |
+| Settings & first-run configuration | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
+| Connecting an AI provider / the backend | [docs/AI_PROVIDERS.md](docs/AI_PROVIDERS.md) |
+| Offline commands (what works with no internet) | [docs/OFFLINE.md](docs/OFFLINE.md) |
+| Permissions and why each is requested | [docs/PERMISSIONS.md](docs/PERMISSIONS.md) |
+| Test results | [docs/TESTING.md](docs/TESTING.md) |
+| Known limitations | [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) |
+| Backend service | [backend/README.md](backend/README.md) |
+
+## Quick start
+
+```bash
+# 1. Build a debug APK (no signing config needed)
+./gradlew :app:assembleDebug
+# → app/build/outputs/apk/debug/app-debug.apk
+
+# 2. Install on a connected device / emulator
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+For a signed **release** APK and the full install walkthrough, see
+[docs/INSTALL.md](docs/INSTALL.md).
+
+## Tech stack
+
+Kotlin · Jetpack Compose · Material 3 · MVVM + Clean Architecture · Coroutines /
+StateFlow · Room · DataStore · Retrofit / OkHttp · Android `SpeechRecognizer` /
+`TextToSpeech` · WorkManager · Android Keystore · FastAPI (backend) · Gradle
+Kotlin DSL.
+
+- **minSdk 26** (Android 8.0) · **targetSdk 35** (Android 15)
+- No Hilt: a small manual DI container (`di/AppContainer.kt`) is used for build
+  reliability and transparency.
+
+## Privacy
+
+- Microphone audio is captured **only** while you hold to talk and is handed to
+  the Android speech recognizer; Niko does not record or upload audio in the
+  background.
+- Your notes, projects, reminders and preferences stay in a **local** Room
+  database and DataStore.
+- Secrets are encrypted with the **Android Keystore**; they are never written to
+  logs or committed to the repository.
+
+See [docs/PERMISSIONS.md](docs/PERMISSIONS.md) for the full rationale.

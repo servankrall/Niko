@@ -1,0 +1,137 @@
+package com.niko.ai.intelligence
+
+import com.niko.ai.domain.ai.AiChatRequest
+import com.niko.ai.domain.ai.AiStreamEvent
+import com.niko.ai.domain.ai.ChatMessage
+import com.niko.ai.domain.ai.Role
+import com.niko.ai.domain.model.NikoSettings
+import com.niko.ai.domain.model.Personality
+import com.niko.ai.domain.model.ResponseLength
+import com.niko.ai.domain.model.ResponseSource
+import com.niko.ai.domain.repository.MemoryRepository
+import com.niko.ai.intelligence.providers.ProviderFactory
+import com.niko.ai.intelligence.providers.ProviderResolution
+import com.niko.ai.intelligence.providers.ProviderUnavailable
+import com.niko.ai.offline.OfflineCommandExecutor
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
+/** Streaming output of a single Niko turn, consumed by the ViewModel. */
+sealed interface EngineEvent {
+    data class Token(val delta: String) : EngineEvent
+    data class Final(
+        val text: String,
+        val source: ResponseSource,
+        val navTarget: String? = null,
+        val success: Boolean = true,
+    ) : EngineEvent
+
+    data class Failure(val message: String) : EngineEvent
+}
+
+/**
+ * Orchestrates one user turn: route → (local command | online AI | honest unavailable),
+ * grounding the AI with persona + relevant memories + recent history.
+ */
+class ConversationEngine(
+    private val router: TaskRouter,
+    private val executor: OfflineCommandExecutor,
+    private val providerFactory: ProviderFactory,
+    private val memoryRepository: MemoryRepository,
+) {
+
+    fun respond(
+        input: String,
+        settings: NikoSettings,
+        isOnline: Boolean,
+        history: List<ChatMessage>,
+    ): Flow<EngineEvent> = flow {
+        val resolution = providerFactory.resolve(settings)
+        val providerReady = resolution is ProviderResolution.Ready
+
+        when (val routing = router.route(input, settings, isOnline, providerReady)) {
+            is Routing.Local -> {
+                val result = executor.execute(routing.command, settings)
+                emit(EngineEvent.Final(result.text, result.source, result.navTarget, result.success))
+            }
+
+            is Routing.Unavailable -> when (routing.reason) {
+                UnavailableReason.OFFLINE_NO_LLM -> emit(
+                    EngineEvent.Final(
+                        "Bu soru için internete ve yapay zekâya ihtiyacım var ama şu an çevrimdışıyım. " +
+                            "İstersen saat, tarih, hatırlatıcı, notlar ve hesaplama gibi çevrimdışı komutları kullanabilirsin.",
+                        ResponseSource.OFFLINE,
+                    ),
+                )
+
+                UnavailableReason.PROVIDER_NOT_READY -> emit(
+                    EngineEvent.Final(providerMessage(resolution), ResponseSource.SYSTEM, success = false),
+                )
+            }
+
+            is Routing.Ai -> {
+                val provider = (resolution as ProviderResolution.Ready).provider
+                val memories = runCatching { memoryRepository.findRelevant(input, 5) }.getOrDefault(emptyList())
+                val system = NikoPersona.buildSystemPrompt(settings, memories)
+                val messages = buildList {
+                    add(ChatMessage(Role.SYSTEM, system))
+                    addAll(history.takeLast(10))
+                    add(ChatMessage(Role.USER, input))
+                }
+                val request = AiChatRequest(
+                    messages = messages,
+                    model = settings.openAiModel,
+                    temperature = temperatureFor(settings.personality),
+                    maxTokens = maxTokensFor(settings.responseLength),
+                    stream = true,
+                )
+
+                var finished = false
+                provider.streamChat(request).collect { event ->
+                    when (event) {
+                        is AiStreamEvent.Token -> emit(EngineEvent.Token(event.delta))
+                        is AiStreamEvent.Completed -> {
+                            finished = true
+                            val text = event.fullText.trim()
+                            if (text.isEmpty()) {
+                                emit(EngineEvent.Failure("Yapay zekâdan boş bir yanıt geldi."))
+                            } else {
+                                emit(EngineEvent.Final(text, ResponseSource.ONLINE))
+                            }
+                        }
+
+                        is AiStreamEvent.Failed -> {
+                            finished = true
+                            emit(EngineEvent.Failure(event.reason))
+                        }
+                    }
+                }
+                if (!finished) emit(EngineEvent.Failure("Bağlantı beklenmedik şekilde kesildi."))
+            }
+        }
+    }
+
+    private fun providerMessage(resolution: ProviderResolution): String {
+        val reason = (resolution as? ProviderResolution.Unavailable)?.reason
+        return when (reason) {
+            ProviderUnavailable.NONE_SELECTED, null ->
+                "Henüz bir yapay zekâ sağlayıcısı seçili değil. Ayarlar > Yapay Zekâ bölümünden bir sağlayıcı seçebilirsin."
+            ProviderUnavailable.BACKEND_URL_MISSING ->
+                "Niko Backend adresi girilmemiş. Ayarlar > Yapay Zekâ bölümünden backend adresini ekleyebilirsin."
+            ProviderUnavailable.API_KEY_MISSING ->
+                "API anahtarı eksik. Ayarlar > Yapay Zekâ bölümünden anahtarını eklersen seninle sohbet edebilirim."
+        }
+    }
+
+    private fun temperatureFor(personality: Personality): Float = when (personality) {
+        Personality.WITTY -> 0.8f
+        Personality.WARM -> 0.7f
+        Personality.PROFESSIONAL -> 0.4f
+    }
+
+    private fun maxTokensFor(length: ResponseLength): Int = when (length) {
+        ResponseLength.SHORT -> 250
+        ResponseLength.MEDIUM -> 600
+        ResponseLength.LONG -> 1100
+    }
+}
