@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="niko_background">#07060C</color>
+    <color name="niko_purple">#8B5CF6</color>
+    <color name="niko_violet">#A855F7</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+</resources>
