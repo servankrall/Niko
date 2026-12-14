@@ -27,7 +27,11 @@ capability.
   Settings. The app remains fully usable without it — push-to-talk is primary.
 - It runs the Android `SpeechRecognizer` in a restart loop inside a **microphone
   foreground service** (with a persistent, honest notification), with **no extra
-  ML dependency or model download**. Consequences:
+  ML dependency or model download**. For reliability it prefers the platform
+  **on-device recognizer** when available (API 33+), checks every recognition
+  hypothesis through a fuzzy matcher that tolerates Turkish mishearings of
+  "Niko", restarts tightly between listen cycles, and falls back from offline to
+  network recognition if no on-device model is installed. Consequences:
   - **Battery:** continuous recognition is power-hungry.
   - **Network:** on many devices `SpeechRecognizer` needs a connection unless an
     offline Turkish model is installed.

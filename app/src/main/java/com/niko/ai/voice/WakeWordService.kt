@@ -9,7 +9,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -19,7 +18,6 @@ import androidx.core.content.ContextCompat
 import com.niko.ai.MainActivity
 import com.niko.ai.NikoApplication
 import com.niko.ai.R
-import com.niko.ai.core.normalizeTr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,14 +27,25 @@ import kotlinx.coroutines.launch
 /**
  * Optional, opt-in "Hey Niko" wake word (Part 3, deferred feature).
  *
- * Implementation is deliberately dependency-free: it runs the Android [SpeechRecognizer] in a
- * restart loop inside a foreground service (with a persistent, honest notification so the user
- * always knows the mic may be listening). On hearing the wake phrase it signals [WakeWordBus]
- * and brings the app forward; the assistant then listens for the actual command.
+ * Dependency-free: runs the Android [SpeechRecognizer] in a continuous restart loop inside a
+ * microphone foreground service (with a persistent, honest notification). On hearing the wake
+ * phrase it signals [WakeWordBus] and brings the app forward; the assistant then listens for the
+ * actual command.
  *
- * Limitations (documented in docs/KNOWN_LIMITATIONS.md): continuous recognition is battery-heavy,
- * on many devices it needs a network connection, and reliability varies by OEM. It is off by
- * default and the app is fully usable without it (push-to-talk is primary).
+ * Reliability measures:
+ *  - Uses the **on-device** recognizer when the platform offers one (API 33+), which is built for
+ *    always-on use: lower latency, no network, fewer stalls. Falls back to the default recognizer.
+ *  - Checks **every** recognition alternative (not just the top one) through [WakeWordMatcher],
+ *    which tolerates common Turkish mishearings of "Niko".
+ *  - Restarts promptly after the normal "no match"/"timeout" ends of a listen cycle, and backs off
+ *    only on real errors (recognizer busy, client, permission).
+ *  - If offline recognition keeps failing (no on-device model installed), it stops forcing offline
+ *    so detection still works via the network.
+ *  - Debounces repeat detections with a short cooldown.
+ *
+ * Limitations (see docs/KNOWN_LIMITATIONS.md): continuous recognition costs battery, reliability
+ * varies by OEM, and without an on-device model it needs a network connection. Off by default;
+ * push-to-talk is always available.
  */
 class WakeWordService : Service() {
 
@@ -48,7 +57,15 @@ class WakeWordService : Service() {
     private var listening = false
     private var stopped = false
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    /** Best-effort offline preference for the fallback recognizer; flips off after repeated fails. */
+    private var preferOffline = true
+    private var offlineFailures = 0
+    private var usingOnDevice = false
+
+    /** Debounce so one utterance cannot fire the wake action twice. */
+    private var lastWakeAtMs = 0L
+
+    override fun onBind(intent: Intent?) = null
 
     override fun onCreate() {
         super.onCreate()
@@ -88,33 +105,49 @@ class WakeWordService : Service() {
     private fun startRecognizer() {
         if (stopped || listening) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            // Nothing to listen with; keep the service alive but idle and retry occasionally.
             scheduleRestart(10_000L)
             return
         }
-        val sr = recognizer ?: runCatching {
-            SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(listener) }
-        }.getOrNull()
+        val sr = recognizer ?: createRecognizer()
         if (sr == null) {
             scheduleRestart(5_000L)
             return
         }
         recognizer = sr
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            // Prefer on-device recognition for the always-on loop to reduce data/battery use.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            }
-        }
         listening = true
-        runCatching { sr.startListening(intent) }.onFailure {
+        runCatching { sr.startListening(buildIntent()) }.onFailure {
             listening = false
             scheduleRestart(2_000L)
+        }
+    }
+
+    private fun createRecognizer(): SpeechRecognizer? = runCatching {
+        val sr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        ) {
+            usingOnDevice = true
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } else {
+            usingOnDevice = false
+            SpeechRecognizer.createSpeechRecognizer(this)
+        }
+        sr.setRecognitionListener(listener)
+        sr
+    }.getOrNull()
+
+    private fun buildIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        // Ask for several hypotheses — the wake word is often not the single top guess.
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+        // Keep each listen cycle short so the loop cycles tightly (less deaf time between cycles).
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+        putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+        // The on-device recognizer is inherently offline; only hint the fallback recognizer.
+        if (!usingOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
         }
     }
 
@@ -140,15 +173,30 @@ class WakeWordService : Service() {
 
         override fun onResults(results: Bundle?) {
             listening = false
-            if (hasWake(results)) onWakeDetected() else scheduleRestart(350L)
+            if (hasWake(results)) {
+                onWakeDetected()
+            } else {
+                offlineFailures = 0
+                scheduleRestart(200L)
+            }
         }
 
         override fun onError(error: Int) {
             listening = false
             val delay = when (error) {
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1_800L
-                SpeechRecognizer.ERROR_CLIENT -> 1_500L
+                // Normal in continuous listening — cycle again quickly.
+                SpeechRecognizer.ERROR_NO_MATCH,
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 150L
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1_200L
+                SpeechRecognizer.ERROR_CLIENT -> 1_000L
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> 30_000L
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
+                    // No offline model? Stop forcing offline so recognition can use the network.
+                    if (preferOffline && !usingOnDevice && ++offlineFailures >= 2) {
+                        preferOffline = false
+                    }
+                    800L
+                }
                 else -> 500L
             }
             scheduleRestart(delay)
@@ -158,16 +206,16 @@ class WakeWordService : Service() {
     }
 
     private fun hasWake(bundle: Bundle?): Boolean {
+        if (System.currentTimeMillis() - lastWakeAtMs < COOLDOWN_MS) return false
         val hits = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-        return hits.any { matchesWakePhrase(it) }
+        return WakeWordMatcher.matchesAny(hits)
     }
 
     private fun onWakeDetected() {
         if (stopped) return
+        lastWakeAtMs = System.currentTimeMillis()
         stopRecognizer()
         WakeWordBus.signalWake()
-        // Bring the assistant to the front. Background activity starts are restricted on modern
-        // Android; when blocked, the foreground app still reacts via WakeWordBus.
         runCatching {
             startActivity(
                 Intent(this, MainActivity::class.java).apply {
@@ -218,16 +266,6 @@ class WakeWordService : Service() {
 
     private companion object {
         const val NOTIF_ID = 4201
-
-        /** Accepts the wake phrase and common Turkish mishearings of "Niko". */
-        fun matchesWakePhrase(text: String): Boolean {
-            val n = text.normalizeTr()
-            if (n.contains("hey niko") || n.contains("hey niku") || n.contains("hey nico") ||
-                n.contains("hey neko")
-            ) {
-                return true
-            }
-            return Regex("\\bni[kc][oue]\\b").containsMatchIn(n)
-        }
+        const val COOLDOWN_MS = 3_000L
     }
 }
