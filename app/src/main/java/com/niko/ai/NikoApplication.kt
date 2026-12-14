@@ -15,27 +15,33 @@ class NikoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        createReminderChannel()
+        createNotificationChannels()
         container.tts.init()
         // Prepare the PDF text-extraction library (used by file analysis).
         runCatching { PDFBoxResourceLoader.init(this) }
     }
 
-    private fun createReminderChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(
                 REMINDER_CHANNEL,
                 "Hatırlatıcılar",
                 NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = "Niko hatırlatıcı bildirimleri"
-            }
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
-        }
+            ).apply { description = "Niko hatırlatıcı bildirimleri" },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                WAKE_WORD_CHANNEL,
+                "Uyandırma sözcüğü",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply { description = "\"Hey Niko\" dinleme hizmeti çalışırken gösterilir" },
+        )
     }
 
     companion object {
         const val REMINDER_CHANNEL = "niko_reminders"
+        const val WAKE_WORD_CHANNEL = "niko_wakeword"
     }
 }

@@ -95,9 +95,10 @@ Kotlin DSL.
 
 ## Privacy
 
-- Microphone audio is captured **only** while you hold to talk and is handed to
-  the Android speech recognizer; Niko does not record or upload audio in the
-  background.
+- Microphone audio is captured **only** while you hold to talk (or, if you opt
+  into the "Hey Niko" wake word, while the clearly-notified foreground service
+  listens for that phrase) and is handed to the Android speech recognizer; Niko
+  does not record or upload audio.
 - Your notes, projects, reminders and preferences stay in a **local** Room
   database and DataStore.
 - Secrets are encrypted with the **Android Keystore**; they are never written to

@@ -12,6 +12,7 @@ explained below with exactly why it exists and what happens if you deny it.
 | `RECORD_AUDIO` | Capture your voice **only while you hold to talk**, handed to the Android speech recognizer. | You can still type to Niko; voice input is disabled. |
 | `POST_NOTIFICATIONS` (Android 13+) | Show reminder notifications at the scheduled time. | Reminders are still created and listed, but no notification is posted. |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedule your pending reminders after a device reboot so they are not lost. | Reminders set before a reboot may not fire after it. |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` | Run the optional "Hey Niko" wake word as a microphone foreground service with a visible, ongoing notification. | Only relevant if you enable the wake word; unused otherwise. |
 
 ## Optional hardware features
 
@@ -32,8 +33,11 @@ Both are declared `required="false"`, so Niko installs on devices that lack them
 
 ## What Niko does **not** do
 
-- No background audio recording. The mic is active only during an explicit
-  push-to-talk interaction.
+- No background audio recording. With the wake word **off** (the default), the
+  mic is active only during an explicit push-to-talk interaction. With the wake
+  word **on**, a foreground service listens for the phrase "Hey Niko" and shows a
+  persistent notification the whole time it does — audio is used only to detect
+  the phrase locally and is never recorded or uploaded.
 - No location, contacts, SMS, call-log, or storage **read** permissions are
   requested. Opening apps like Messages/Contacts/Phone is done through official
   intents that hand control to that app — Niko does not read their data.

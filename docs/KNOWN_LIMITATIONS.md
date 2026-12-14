@@ -23,9 +23,23 @@ capability.
 
 ## Wake word ("Hey Niko")
 
-- **Not implemented in v1.0.** By design, the first release works **without** a
-  wake word — interaction is push-to-talk (hold the mic) or typed. A wake-word
-  engine would be an opt-in addition later.
+- **Implemented, opt-in, and experimental.** Off by default; enable it in
+  Settings. The app remains fully usable without it — push-to-talk is primary.
+- It runs the Android `SpeechRecognizer` in a restart loop inside a **microphone
+  foreground service** (with a persistent, honest notification), with **no extra
+  ML dependency or model download**. Consequences:
+  - **Battery:** continuous recognition is power-hungry.
+  - **Network:** on many devices `SpeechRecognizer` needs a connection unless an
+    offline Turkish model is installed.
+  - **Reliability varies by OEM**, and keyword detection from free-form
+    recognition yields occasional misfires or misses.
+  - **Background activation:** when the app is in the background, waking it to the
+    front depends on the device's background-activity-launch rules; if blocked,
+    detection still works while Niko is open.
+  - After a reboot the service resumes the next time you open the app (a
+    microphone foreground service may not be started from the background).
+- **Not verified on hardware** (see on-device note above). Treat as a best-effort
+  v1 feature.
 
 ## AI features
 

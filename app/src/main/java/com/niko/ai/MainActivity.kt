@@ -17,18 +17,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.presentation.NikoNavHost
 import com.niko.ai.presentation.theme.NikoTheme
+import com.niko.ai.voice.WakeWordController
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val container = (application as NikoApplication).container
+
+        // Resume the "Hey Niko" service when enabled (we start it from the foreground, as a
+        // microphone foreground service may not be started from the background on modern Android).
+        lifecycleScope.launch {
+            val current = container.settingsRepository.current()
+            if (current.wakeWordEnabled) WakeWordController.start(this@MainActivity)
+        }
 
         setContent {
             val settings by container.settingsRepository.settings
@@ -51,6 +61,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        /** Set by [com.niko.ai.voice.WakeWordService] when it launches the app on a wake word. */
+        const val EXTRA_FROM_WAKE_WORD = "niko.extra.from_wake_word"
     }
 }
 

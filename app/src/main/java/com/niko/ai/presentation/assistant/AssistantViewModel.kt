@@ -13,6 +13,7 @@ import com.niko.ai.domain.model.ResponseSource
 import com.niko.ai.domain.model.Sender
 import com.niko.ai.intelligence.EngineEvent
 import com.niko.ai.voice.VoiceEvent
+import com.niko.ai.voice.WakeWordBus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +54,8 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     private var settings: NikoSettings = NikoSettings()
     private var conversationId: Long? = null
     private var turnJob: Job? = null
+    private var speakWatchdog: Job? = null
+    private var consumedWake = 0L
 
     private val speech = container.speech
     private val tts = container.tts
@@ -64,6 +67,33 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
         observeVoice()
         observeTts()
         observeRms()
+        observeWakeWord()
+    }
+
+    /**
+     * Keeps [WakeWordBus] in step with the assistant: the always-on service pauses while a turn
+     * is active, and a fresh wake-word detection starts listening for a command when we are idle.
+     */
+    private fun observeWakeWord() {
+        viewModelScope.launch {
+            state.collect { s ->
+                WakeWordBus.assistantActive.value = s.orbState == OrbState.LISTENING ||
+                    s.orbState == OrbState.PROCESSING ||
+                    s.orbState == OrbState.THINKING ||
+                    s.orbState == OrbState.SPEAKING
+            }
+        }
+        viewModelScope.launch {
+            WakeWordBus.lastWakeAt.collect { ts ->
+                if (ts > consumedWake) {
+                    consumedWake = ts
+                    val fresh = System.currentTimeMillis() - ts < 10_000L
+                    if (ts > 0L && fresh && !_state.value.busy && speech.isAvailable()) {
+                        startListening()
+                    }
+                }
+            }
+        }
     }
 
     private fun observeSettings() {
@@ -125,9 +155,10 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     private fun observeTts() {
         viewModelScope.launch {
             tts.completed.collect {
+                speakWatchdog?.cancel()
                 // Speech finished → return to idle unless a new turn already started.
                 _state.update {
-                    if (it.orbState == OrbState.SPEAKING) {
+                    if (it.orbState == OrbState.SPEAKING || it.orbState == OrbState.ERROR) {
                         it.copy(
                             orbState = idleOrb(it.isOnline, it.offlineOnly),
                             statusLabel = idleLabel(it.isOnline, it.offlineOnly),
@@ -167,6 +198,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
             pushSystem("Bu cihazda ses tanıma servisi bulunamadı. Yazarak da konuşabiliriz.")
             return
         }
+        speakWatchdog?.cancel()
         tts.stop()
         val preferOffline = settings.offlineOnly || !_state.value.isOnline
         _state.update { it.copy(orbState = OrbState.LISTENING, statusLabel = "Dinliyorum…", busy = true, partialText = "", draftResponse = "") }
@@ -187,6 +219,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun stopSpeaking() {
+        speakWatchdog?.cancel()
         tts.stop()
         _state.update {
             it.copy(
@@ -198,8 +231,35 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /**
+     * Safety net for OEM TTS engines that occasionally never deliver onDone/onError: if we are
+     * still SPEAKING after an estimate based on the text length, force a return to idle so the
+     * UI (and the wake-word service, via [WakeWordBus]) is never stuck. Generous so it never cuts
+     * off legitimate speech; real completion cancels it first.
+     */
+    private fun armSpeakingWatchdog(text: String) {
+        speakWatchdog?.cancel()
+        val estimateMs = (2500L + text.length * 75L).coerceAtMost(60_000L)
+        speakWatchdog = viewModelScope.launch {
+            kotlinx.coroutines.delay(estimateMs)
+            _state.update {
+                if (it.orbState == OrbState.SPEAKING || it.orbState == OrbState.ERROR) {
+                    it.copy(
+                        orbState = idleOrb(it.isOnline, it.offlineOnly),
+                        statusLabel = idleLabel(it.isOnline, it.offlineOnly),
+                        busy = false,
+                        amplitude = 0f,
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
     private fun cancelTurn() {
         turnJob?.cancel()
+        speakWatchdog?.cancel()
         _state.update {
             it.copy(
                 orbState = idleOrb(it.isOnline, it.offlineOnly),
@@ -250,6 +310,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 container.conversationRepository.addMessage(nikoMsg)
                 _state.update { it.copy(draftResponse = "", orbState = OrbState.SPEAKING, statusLabel = "Konuşuyor…", amplitude = 0.4f) }
                 tts.speak(event.text)
+                armSpeakingWatchdog(event.text)
                 event.navTarget?.let { _navEvents.tryEmit(it) }
             }
 
@@ -258,8 +319,9 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 val sysMsg = Message(conversationId = convId, sender = Sender.NIKO, content = msg, source = ResponseSource.SYSTEM)
                 appendMessage(sysMsg)
                 container.conversationRepository.addMessage(sysMsg)
-                _state.update { it.copy(draftResponse = "", orbState = OrbState.ERROR, statusLabel = "Bir sorun oldu") }
+                _state.update { it.copy(draftResponse = "", orbState = OrbState.ERROR, statusLabel = "Bir sorun oldu", busy = false) }
                 tts.speak(msg)
+                armSpeakingWatchdog(msg)
             }
         }
     }
@@ -320,6 +382,8 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
+        speakWatchdog?.cancel()
         speech.cancel()
+        WakeWordBus.assistantActive.value = false
     }
 }

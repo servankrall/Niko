@@ -32,23 +32,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberPermissionState
 import com.niko.ai.BuildConfig
 import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ProviderType
 import com.niko.ai.domain.model.ResponseLength
 import com.niko.ai.presentation.common.NikoScaffold
-import com.niko.ai.presentation.theme.NikoSuccess
 import com.niko.ai.presentation.theme.NikoViolet
+import com.niko.ai.voice.WakeWordController
 
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val hasApiKey by vm.hasApiKey.collectAsStateWithLifecycle()
     val hasBackendToken by vm.hasBackendToken.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val micPermission = rememberPermissionState(android.Manifest.permission.RECORD_AUDIO)
 
     NikoScaffold(title = "Ayarlar", onBack = onBack) { padding ->
         Column(
@@ -134,11 +141,38 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             SectionTitle("Mod ve görünüm")
             SwitchRow("Yalnızca çevrimdışı mod", settings.offlineOnly) { v -> vm.update { it.copy(offlineOnly = v) } }
             SwitchRow("Koyu tema", settings.forceDark) { v -> vm.update { it.copy(forceDark = v) } }
-            SwitchRow(
-                label = "Uyandırma sözcüğü (\"Hey Niko\") — yakında",
-                checked = false,
-                enabled = false,
-            ) {}
+            SwitchRow("Uyandırma sözcüğü (\"Hey Niko\")", settings.wakeWordEnabled) { wanted ->
+                vm.update { it.copy(wakeWordEnabled = wanted) }
+                if (wanted) {
+                    if (micPermission.status.isGranted) {
+                        WakeWordController.start(context)
+                    } else {
+                        micPermission.launchPermissionRequest()
+                    }
+                } else {
+                    WakeWordController.stop(context)
+                }
+            }
+            // Start the service once the mic permission is granted after the user opts in.
+            LaunchedEffect(micPermission.status.isGranted, settings.wakeWordEnabled) {
+                if (settings.wakeWordEnabled && micPermission.status.isGranted) {
+                    WakeWordController.start(context)
+                }
+            }
+            if (settings.wakeWordEnabled && !micPermission.status.isGranted) {
+                Text(
+                    "Mikrofon izni gerekiyor. İzin verilince dinleme başlar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Text(
+                "Deneysel. Açıkken Niko arka planda mikrofonu dinler ve kalıcı bir bildirim gösterir; " +
+                    "pili daha hızlı tüketir ve bazı cihazlarda internet gerektirir. Varsayılan kapalıdır — " +
+                    "bas-konuş her zaman çalışır.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             // --- Privacy & about ---
             SectionTitle("Gizlilik")

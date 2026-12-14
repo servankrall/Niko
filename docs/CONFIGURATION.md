@@ -19,7 +19,14 @@ and never in the APK.
 | **Theme** | Force dark (recommended for the orb) or follow system. | Dark |
 | **AI provider** | NONE / Niko backend / OpenAI-compatible. See below. | NONE |
 | **Offline mode** | Forces Niko to stay offline even with a network. | off |
+| **Wake word ("Hey Niko")** | Opt-in, experimental always-listening mode (microphone foreground service). Requires the mic permission. | off |
 | **Notifications** | Master toggle for reminder notifications. | on |
+
+> **Wake word:** when enabled, Niko listens for "Hey Niko" via a foreground
+> service and shows a persistent notification. It is battery-heavy and may need a
+> network connection on some devices. See
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the trade-offs. Push-to-talk
+> works regardless.
 
 > Changing the voice, rate and personality takes effect on the **next** spoken
 > reply. The theme change applies immediately.

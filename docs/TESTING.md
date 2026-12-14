@@ -57,10 +57,24 @@ and should be checked on your own device/emulator:
 - Runtime permission prompts (mic, notifications).
 - Actual reminder notification firing (including after reboot).
 - Opening external apps via intents on a device with those apps installed.
+- The optional **"Hey Niko" wake word** (microphone foreground service,
+  detection accuracy, background→foreground activation, battery impact).
+- The **voice-robustness fixes** (TTS cold-start queueing, the SPEAKING/ERROR
+  watchdog, recovery when an OEM TTS engine never reports completion).
 
 The app compiles, builds a signed APK, and its offline logic is unit-tested, but
 **on-device behaviour is unverified**. See
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
+### Voice & wake word — code-complete, compiles ✅ / on-device ⚠️
+
+The voice pipeline was hardened so the UI can never hang waiting on speech: TTS
+always emits a completion signal (even before the engine is ready or if it fails),
+and the ViewModel runs a length-based watchdog that returns the orb to idle if an
+engine never reports done. The "Hey Niko" wake word was added as an opt-in
+microphone foreground service. All of this compiles and packages into the signed
+APK, but none of it has been exercised on real hardware — please verify on a
+device.
 
 ## How to reproduce
 
