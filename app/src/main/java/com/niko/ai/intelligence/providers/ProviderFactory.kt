@@ -15,6 +15,16 @@ sealed interface ProviderResolution {
 }
 
 /**
+ * The resolved details needed to call a vision-capable `/chat/completions` endpoint (4.0 §5).
+ * Built from the same settings + Keystore secret as the chat provider, so no new key is needed.
+ */
+data class VisionEndpoint(
+    val url: String,
+    val authHeader: Pair<String, String>?,
+    val model: String,
+)
+
+/**
  * Builds the configured [AIProvider] from settings + the securely stored key. Secrets are read
  * from the Keystore-backed store and never logged or embedded in the APK (Part 13 & 15).
  */
@@ -66,6 +76,39 @@ class ProviderFactory(
                         ),
                     )
                 }
+            }
+        }
+    }
+
+    /**
+     * Resolves a vision-capable endpoint from the same configuration, or null when no provider /
+     * key is configured. Vision uses the OpenAI-compatible multimodal chat format, so the chat
+     * endpoint and model are reused (e.g. gpt-4o / gpt-4o-mini are vision-capable).
+     */
+    fun visionEndpoint(settings: NikoSettings): VisionEndpoint? = when (settings.providerType) {
+        ProviderType.NONE -> null
+
+        ProviderType.NIKO_BACKEND -> {
+            if (settings.backendBaseUrl.isBlank()) {
+                null
+            } else {
+                val url = settings.backendBaseUrl.trimEnd('/') + "/v1/chat/completions"
+                val token = secureStore.getSecret(SecureStore.BACKEND_TOKEN)
+                val auth = token?.takeIf { it.isNotBlank() }?.let { "Authorization" to "Bearer $it" }
+                VisionEndpoint(url, auth, settings.openAiModel.ifBlank { "gpt-4o-mini" })
+            }
+        }
+
+        ProviderType.OPENAI_COMPATIBLE -> {
+            val key = secureStore.getSecret(SecureStore.API_KEY)
+            if (settings.openAiBaseUrl.isBlank() || settings.openAiModel.isBlank() || key.isNullOrBlank()) {
+                null
+            } else {
+                VisionEndpoint(
+                    url = settings.openAiBaseUrl.trimEnd('/') + "/chat/completions",
+                    authHeader = "Authorization" to "Bearer $key",
+                    model = settings.openAiModel,
+                )
             }
         }
     }

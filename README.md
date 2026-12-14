@@ -32,6 +32,10 @@ connects to a real Android system or clearly tells the user it is unavailable:
   and tasks, and conversation summaries are **deterministic** — Niko restates what
   was actually said and never invents memories or project progress. Style
   preferences ("kısa konuş", "profesyonel ol") are learned and survive restarts.
+- **Visual intelligence** (new): pick or capture an image and Niko either describes it
+  with a vision-capable AI provider (when online and configured) or extracts text
+  **offline** with on-device OCR (ML Kit, bundled model). It labels which path it used
+  and says honestly when online analysis isn't available.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 

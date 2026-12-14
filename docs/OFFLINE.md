@@ -24,6 +24,7 @@ that it needs internet — it does not guess.
 | `yeni proje: …` · `… projesi oluştur` / `kur` / `başlat` | Creates a project and opens it. |
 | `… projesine devam et` · `oyunuma devam` · `kaldığım yer` · `önceki projemi hatırla` | Recalls a project and reports its stored stages / decisions / open tasks (only real data). |
 | `kısa konuş` · `uzun anlat` · `esprili ol` · `profesyonel ol` · `samimi ol` | Learns a communication-style preference and keeps it across restarts. |
+| `fotoğrafı oku` · `görseli analiz et` · `resmi incele` | Opens Visual Intelligence (pick/capture an image → on-device OCR offline, or AI description when online). |
 | `el feneri aç` / `kapat` · `fener aç` | Toggles the flashlight (CameraManager torch). |
 | `şarj` · `pil durumu` · `batarya` | Reports battery level/charging. |
 | `depolama` · `boş alan` · `disk` | Reports free storage. |
@@ -49,6 +50,11 @@ Anything conversational or open-ended — general questions, explanations,
 summaries, creative writing, web knowledge — is handled by the configured AI
 provider and therefore needs a network connection **and** a provider configured
 in Settings. See [AI_PROVIDERS.md](AI_PROVIDERS.md).
+
+**Visual intelligence** is a mix: extracting **text** from an image (OCR) runs
+fully on-device and offline; **describing/interpreting** an image uses the online
+vision-capable provider. When offline or unconfigured, Niko falls back to OCR and
+tells you plainly if no text was found — it never invents a description.
 
 ## Speech while offline
 

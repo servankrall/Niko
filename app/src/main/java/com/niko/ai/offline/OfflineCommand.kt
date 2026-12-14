@@ -29,6 +29,8 @@ sealed interface OfflineCommand {
     ) : OfflineCommand
     data object ShowReminders : OfflineCommand
     data object ShowProjects : OfflineCommand
+    /** "fotoğrafı oku" / "görseli analiz et" — open the Visual Intelligence screen (4.0 §5). */
+    data object OpenVision : OfflineCommand
     /** "oyunuma devam edelim" / "X projesine devam et" — recall a project and its progress. */
     data class ContinueProject(val query: String?) : OfflineCommand
     /** "yeni proje: X" / "X projesi oluştur" — create a project. */

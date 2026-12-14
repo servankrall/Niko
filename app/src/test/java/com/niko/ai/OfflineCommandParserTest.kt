@@ -87,6 +87,31 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun readPhotoOpensVision() {
+        assertTrue(parser.parse("fotoğrafı oku") is OfflineCommand.OpenVision)
+    }
+
+    @Test
+    fun analyzeImageOpensVision() {
+        assertTrue(parser.parse("bu resmi analiz et") is OfflineCommand.OpenVision)
+    }
+
+    @Test
+    fun professionalPreferenceIsNotVision() {
+        // "resmi ol" contains "resmi" but has no read/analyse verb → must stay a preference.
+        val cmd = parser.parse("resmi ol")
+        assertTrue(cmd is OfflineCommand.SetPreference)
+        assertEquals(Personality.PROFESSIONAL, (cmd as OfflineCommand.SetPreference).personality)
+    }
+
+    @Test
+    fun openCameraStillOpensApp() {
+        val cmd = parser.parse("kamerayı aç")
+        assertTrue(cmd is OfflineCommand.OpenExternalApp)
+        assertEquals(AppTarget.CAMERA, (cmd as OfflineCommand.OpenExternalApp).target)
+    }
+
+    @Test
     fun goOffline() {
         assertTrue(parser.parse("interneti kapat") is OfflineCommand.GoOffline)
     }

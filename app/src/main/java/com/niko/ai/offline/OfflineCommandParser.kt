@@ -81,6 +81,19 @@ class OfflineCommandParser {
             if (n.contains("proje")) return OfflineCommand.ShowProjects
         }
 
+        // --- Visual intelligence: open the vision screen (4.0 §5) ---
+        // Needs an image word AND a read/analyse verb, so "resmi ol" (a style preference) and
+        // "kamerayı aç" (open the camera app) do not misfire here.
+        run {
+            val mentionsImage = n.contains("gorsel") || n.contains("foto") ||
+                n.contains("resim") || n.contains("resmi")
+            val readVerb = n.contains("oku") || n.contains("analiz") || n.contains("incele") ||
+                n.contains("betimle") || n.contains("tara") || n.contains("ne yaziyor")
+            if ((mentionsImage && readVerb) || n.contains("gorsel zeka")) {
+                return OfflineCommand.OpenVision
+            }
+        }
+
         if (mentionsReminder) {
             val parsed = ReminderTimeParser.parse(raw)
             val title = titleFromReminder(raw)

@@ -70,6 +70,27 @@ capability.
   (notes, reminders, history). This is acceptable for the current dev/test builds;
   a proper migration should be added before a build with real user data.
 
+## Visual intelligence (4.0 Phase B)
+
+- **Code-complete and unit-tested, but not verified on hardware.** The decision
+  logic and request building are covered by unit tests; camera/gallery capture, ML
+  Kit recognition on real images, and the live online vision call have not been run
+  on a device. See [TESTING.md](TESTING.md).
+- **Online image description needs a configured provider + connectivity.** Without
+  one, Niko falls back to on-device OCR and says so; it never invents a description.
+- **OCR is Latin-script only.** The bundled ML Kit model reads Latin text (covers
+  Turkish). Other scripts (Arabic, CJK, etc.) are not recognised in this build.
+- **APK size.** Bundling the offline OCR model adds ~40 MB to the APK. This is a
+  deliberate tradeoff for **offline, no-Play-Services, no-download** OCR. To shrink
+  the APK instead, swap `com.google.mlkit:text-recognition` for
+  `com.google.android.gms:play-services-mlkit-text-recognition`, which downloads the
+  model on first use via Google Play Services (smaller APK, but needs Play Services
+  and a one-time download).
+- **Camera capture is a preview-quality thumbnail.** The in-app camera uses the
+  system `TakePicturePreview` contract (no extra permission), which returns a small
+  bitmap — fine for OCR/description demos, not full-resolution capture. Gallery
+  images are downscaled to ~1024 px before analysis to keep uploads small.
+
 ## AI features
 
 - **No provider is bundled.** You must configure an AI provider or the backend

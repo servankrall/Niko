@@ -92,6 +92,13 @@ class OfflineCommandExecutor(
             CommandResult(text, navTarget = "projects")
         }
 
+        OfflineCommand.OpenVision ->
+            CommandResult(
+                "Görsel zekâyı açıyorum. Bir görsel seç ya da fotoğraf çek; çevrimiçiysem yorumlar, " +
+                    "değilsem metni okurum.",
+                navTarget = "vision",
+            )
+
         is OfflineCommand.CreateProject -> {
             val id = projectRepository.create(command.name)
             CommandResult(

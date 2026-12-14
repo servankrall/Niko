@@ -119,6 +119,8 @@ dependencies {
 
     implementation(libs.accompanist.permissions)
     implementation(libs.pdfbox.android)
+    // On-device, offline OCR (bundled Latin model — no Google Play Services, no network).
+    implementation(libs.mlkit.text.recognition)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

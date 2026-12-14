@@ -9,26 +9,32 @@ It is deliberately honest about the gaps.
 
 | Task | Result |
 |------|--------|
-| `./gradlew :app:assembleDebug` | **SUCCESS** → `app/build/outputs/apk/debug/app-debug.apk` (~27 MB) |
-| `./gradlew :app:assembleRelease` (signed) | **SUCCESS** → `app/build/outputs/apk/release/app-release.apk` (~20 MB) |
+| `./gradlew :app:assembleDebug` | **SUCCESS** → `app/build/outputs/apk/debug/app-debug.apk` (~70 MB) |
+| `./gradlew :app:assembleRelease` (signed) | **SUCCESS** → `app/build/outputs/apk/release/app-release.apk` (~63 MB) |
+
+> The APK grew by ~40 MB in this release because the **bundled, offline ML Kit
+> Latin OCR model** now ships inside it (no network/Play-Services download at
+> runtime). See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the size tradeoff.
 | APK signature (`apksigner verify`) | **Valid** — Signer #1 `CN=Niko AI` |
 | Package metadata (`aapt dump badging`) | `com.niko.ai`, versionCode 1, versionName 1.0, minSdk 26, targetSdk 35, launcher `com.niko.ai.MainActivity` |
 
 Only non-blocking deprecation warnings remain (`Icons.Rounded.Send`,
 `Modifier.menuAnchor()`).
 
-### Unit tests — `./gradlew :app:testDebugUnitTest` → **53/53 passing**
+### Unit tests — `./gradlew :app:testDebugUnitTest` → **70/70 passing**
 
 | Suite | Tests | Covers |
 |-------|-------|--------|
 | `CalculatorTest` | 5 | Safe arithmetic evaluator: precedence, parentheses, division, invalid input. |
-| `OfflineCommandParserTest` | 16 | Turkish command routing, including the new project commands (create / continue / list) and preference learning ("kısa konuş", "esprili ol"); small talk ("merhaba, bugün nasılsın?") correctly goes to the AI, not the date rule. |
+| `OfflineCommandParserTest` | 20 | Turkish command routing: project commands (create / continue / list), preference learning ("kısa konuş", "esprili ol"), the new vision command ("fotoğrafı oku") — while "resmi ol" stays a preference and "kamerayı aç" still opens the camera app; small talk still goes to the AI. |
 | `TextUtilsTest` | 2 | Turkish normalization (İ/ı, ş, ğ, ö, ç, ü), keyword extraction. |
 | `WakeWordMatcherTest` | 5 | "Hey Niko" fuzzy matching across common mishearings; rejects "nikon camera" and unrelated speech. |
 | `MemoryRankerTest` | 6 | Relevance ranking by keyword overlap + importance + recency + category; empty-query importance/recency fallback; limit respected. |
 | `MemoryDeduplicatorTest` | 7 | Near-duplicate detection (Jaccard overlap + containment shortcut), scoped to the same category; picks the closest match. |
 | `ProjectMatcherTest` | 6 | Fuzzy project-name matching for recall (name-in-phrase and shared-prefix); returns null when nothing fits well. |
 | `ConversationSummarizerTest` | 6 | Deterministic summaries that only restate real message snippets and counts — never invent content; clipping and topic extraction. |
+| `VisionRequestBuilderTest` | 4 | Builds the OpenAI multimodal `/chat/completions` body correctly (text + base64 `image_url` data URL); blank prompt uses the default. |
+| `VisionAnalyzerTest` | 9 | Honest online-vs-OCR decision matrix: online success, online failure → OCR fallback, offline-only skips online, and the correct "unavailable" reason (OFFLINE / ONLINE_NOT_CONFIGURED / NO_TEXT_FOUND). |
 
 > Two real bugs were caught and fixed by these tests. (1) The date rule matched
 > the substring `gun` inside `bugün`, mis-routing "bugün nasılsın?" to a date
@@ -111,6 +117,26 @@ The new logic is covered by the `MemoryRanker`, `MemoryDeduplicator`,
 layers compile into the signed APK. The **UI flows, Room v2 migration, and the
 end-to-end recall/summary behaviour have not been exercised on real hardware** —
 please verify on a device.
+
+### Visual intelligence (4.0 Phase B) — code-complete, compiles ✅ / on-device ⚠️
+
+Pick or capture an image; Niko describes it with the configured vision provider when
+online, or extracts text with on-device OCR when offline — labelling which path it
+used and never inventing a description:
+
+- `VisionRequestBuilder` (pure, unit-tested) builds the OpenAI multimodal request.
+- `VisionAnalyzer` (pure, unit-tested) decides online-vs-OCR honestly, with graceful
+  fallback and accurate "unavailable" reasons.
+- `MlKitOcr` runs ML Kit's **bundled, offline** Latin recognizer; `VisionClient` does
+  the one-shot online call with the stored key (never logged); `VisionImageLoader`
+  downscales images before upload/OCR.
+- UI: a Görsel Zekâ screen (gallery pick + camera preview + optional prompt) and the
+  voice command "fotoğrafı oku" / "görseli analiz et".
+
+The decision logic and request building are unit-tested; the **camera/gallery
+capture, ML Kit recognition on real images, and the live online vision call have not
+been run on hardware** — please verify on a device, ideally with and without a
+provider configured and with/without connectivity.
 
 ## How to reproduce
 

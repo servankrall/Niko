@@ -20,6 +20,9 @@ import com.niko.ai.intelligence.ConversationEngine
 import com.niko.ai.intelligence.TaskRouter
 import com.niko.ai.intelligence.net.SseChatClient
 import com.niko.ai.intelligence.providers.ProviderFactory
+import com.niko.ai.intelligence.vision.MlKitOcr
+import com.niko.ai.intelligence.vision.VisionClient
+import com.niko.ai.intelligence.vision.VisionUseCase
 import com.niko.ai.offline.OfflineCommandExecutor
 import com.niko.ai.offline.OfflineCommandParser
 import com.niko.ai.security.SecureStore
@@ -90,6 +93,20 @@ class AppContainer(context: Context) {
 
     val sseChatClient: SseChatClient by lazy { SseChatClient(okHttpClient, json) }
     val providerFactory: ProviderFactory by lazy { ProviderFactory(secureStore, sseChatClient) }
+
+    // --- Visual intelligence (4.0 §5): online vision via the same provider, offline OCR on-device ---
+    val visionClient: VisionClient by lazy { VisionClient(okHttpClient, json) }
+    val mlKitOcr: MlKitOcr by lazy { MlKitOcr() }
+    val visionUseCase: VisionUseCase by lazy {
+        VisionUseCase(
+            appContext = appContext,
+            settingsRepository = settingsRepository,
+            connectivity = connectivityObserver,
+            providerFactory = providerFactory,
+            visionClient = visionClient,
+            ocr = mlKitOcr,
+        )
+    }
 
     // --- Tools / background ---
     val androidTools: AndroidTools by lazy { AndroidTools(appContext) }

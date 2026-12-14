@@ -22,11 +22,15 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +65,7 @@ fun AssistantScreen(
     onOpenHistory: () -> Unit,
     onOpenMemory: () -> Unit,
     onOpenProjects: () -> Unit,
+    onOpenVision: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
     onMicClick: () -> Unit,
@@ -86,6 +91,7 @@ fun AssistantScreen(
             onOpenHistory = onOpenHistory,
             onOpenMemory = onOpenMemory,
             onOpenProjects = onOpenProjects,
+            onOpenVision = onOpenVision,
             onOpenReminders = onOpenReminders,
             onOpenSettings = onOpenSettings,
         )
@@ -176,9 +182,11 @@ private fun TopBar(
     onOpenHistory: () -> Unit,
     onOpenMemory: () -> Unit,
     onOpenProjects: () -> Unit,
+    onOpenVision: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -187,20 +195,38 @@ private fun TopBar(
     ) {
         ConnectionChip(online = online, offlineOnly = offlineOnly)
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onOpenHistory) {
-            Icon(Icons.Rounded.History, contentDescription = "Geçmiş", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         IconButton(onClick = onOpenMemory) {
             Icon(Icons.Rounded.Lightbulb, contentDescription = "Hafıza", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = onOpenProjects) {
-            Icon(Icons.Rounded.FolderSpecial, contentDescription = "Projeler", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = onOpenVision) {
+            Icon(Icons.Rounded.Image, contentDescription = "Görsel Zekâ", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = onOpenReminders) {
-            Icon(Icons.Rounded.Notifications, contentDescription = "Hatırlatıcılar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Rounded.Settings, contentDescription = "Ayarlar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = "Menü", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Projeler") },
+                    leadingIcon = { Icon(Icons.Rounded.FolderSpecial, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenProjects() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Geçmiş") },
+                    leadingIcon = { Icon(Icons.Rounded.History, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenHistory() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Hatırlatıcılar") },
+                    leadingIcon = { Icon(Icons.Rounded.Notifications, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenReminders() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Ayarlar") },
+                    leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenSettings() },
+                )
+            }
         }
     }
 }
