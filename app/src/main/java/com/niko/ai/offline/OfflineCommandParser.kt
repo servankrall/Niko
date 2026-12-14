@@ -1,6 +1,8 @@
 package com.niko.ai.offline
 
 import com.niko.ai.core.normalizeTr
+import com.niko.ai.domain.model.Personality
+import com.niko.ai.domain.model.ResponseLength
 
 /**
  * Rule-based Turkish command parser. Returns an [OfflineCommand] when the utterance clearly
@@ -51,9 +53,32 @@ class OfflineCommandParser {
             return OfflineCommand.ShowReminders
         }
 
-        // --- Projects ---
-        if (n.contains("proje")) {
-            return OfflineCommand.ShowProjects
+        // --- Projects (create / continue / list) ---
+        if (n.contains("proje") || n.contains("oyun") || n.contains("kaldig")) {
+            // Create a project. Handle inflected Turkish forms ("projesi oluştur", "projeyi kur")
+            // by requiring a project-word immediately before a create verb, so phrases like
+            // "projeye görev ekle" (a non-adjacent verb) do not misfire as a new project.
+            if (n.contains("yeni proje") ||
+                Regex("proje\\w*\\s+(olustur|kur|baslat|ekle)").containsMatchIn(n)
+            ) {
+                val name = projectNameForCreate(raw)
+                if (name.isNotBlank()) return OfflineCommand.CreateProject(name)
+            }
+            // Continue / recall a project ("oyunuma devam edelim", "önceki projemi hatırla").
+            if (n.contains("devam") || n.contains("kaldig") || n.contains("nerede kal") ||
+                n.contains("onceki proje") || n.contains("son proje") ||
+                (n.contains("proje") && n.contains("hatirla"))
+            ) {
+                return OfflineCommand.ContinueProject(raw.trim())
+            }
+            // List projects.
+            if (n.contains("projelerim") || n.contains("projeler") ||
+                (n.contains("proje") && (n.contains("goster") || n.contains("listele")))
+            ) {
+                return OfflineCommand.ShowProjects
+            }
+            // Bare mention of "proje" with no other intent → list.
+            if (n.contains("proje")) return OfflineCommand.ShowProjects
         }
 
         if (mentionsReminder) {
@@ -63,6 +88,27 @@ class OfflineCommandParser {
             val label = parsed?.label ?: "1 saat sonra"
             val repeat = parsed?.repeat ?: com.niko.ai.domain.model.RepeatMode.ONCE
             return OfflineCommand.CreateReminder(title, triggerAt, label, repeat)
+        }
+
+        // --- Communication style preference (personality adaptation, 4.0 §2) ---
+        val prefLength = when {
+            n.contains("kisa konus") || n.contains("kisa cevap") || n.contains("kisa tut") ||
+                n.contains("daha kisa") || n.contains("oz konus") || n.contains("kisaca") -> ResponseLength.SHORT
+            n.contains("uzun konus") || n.contains("detayli") || n.contains("ayrintili") ||
+                n.contains("daha uzun") || n.contains("uzun anlat") -> ResponseLength.LONG
+            n.contains("orta uzunluk") || n.contains("normal uzunluk") -> ResponseLength.MEDIUM
+            else -> null
+        }
+        val prefPersonality = when {
+            n.contains("esprili ol") || n.contains("sakaci ol") || n.contains("komik ol") ||
+                n.contains("esprili konus") -> Personality.WITTY
+            n.contains("profesyonel ol") || n.contains("resmi ol") || n.contains("ciddi ol") ||
+                n.contains("resmi konus") -> Personality.PROFESSIONAL
+            n.contains("samimi ol") || n.contains("sicak ol") || n.contains("sicak konus") -> Personality.WARM
+            else -> null
+        }
+        if (prefLength != null || prefPersonality != null) {
+            return OfflineCommand.SetPreference(prefLength, prefPersonality, preferenceLabel(prefLength, prefPersonality))
         }
 
         // --- Remember a note ---
@@ -155,6 +201,37 @@ class OfflineCommandParser {
             }
         }
         return text.trim(' ', ':', ',', '.', '-')
+    }
+
+    private fun preferenceLabel(length: ResponseLength?, personality: Personality?): String {
+        val parts = mutableListOf<String>()
+        when (length) {
+            ResponseLength.SHORT -> parts.add("daha kısa ve öz konuşacağım")
+            ResponseLength.LONG -> parts.add("daha ayrıntılı anlatacağım")
+            ResponseLength.MEDIUM -> parts.add("yanıtlarımı orta uzunlukta tutacağım")
+            null -> {}
+        }
+        when (personality) {
+            Personality.WITTY -> parts.add("daha esprili bir ton kullanacağım")
+            Personality.PROFESSIONAL -> parts.add("daha profesyonel ve ölçülü olacağım")
+            Personality.WARM -> parts.add("daha sıcak bir tonla konuşacağım")
+            null -> {}
+        }
+        return if (parts.isEmpty()) "tercihini not aldım" else "bundan sonra " + parts.joinToString(" ve ")
+    }
+
+    private fun projectNameForCreate(raw: String): String {
+        // Prefer an explicit "...: Name" form.
+        raw.substringAfter(':', "").trim().let { if (it.isNotBlank()) return it.take(60) }
+        val drop = setOf(
+            "yeni", "proje", "projesi", "projemi", "projem", "olustur", "oluştur", "ekle",
+            "baslat", "başlat", "kur", "niko", "bir", "adinda", "adında", "isimli",
+        )
+        val kept = raw.split(Regex("\\s+")).filter { word ->
+            val norm = word.normalizeTr()
+            norm.isNotBlank() && norm !in drop
+        }
+        return kept.joinToString(" ").trim(' ', ',', '.', ':', '-').take(60)
     }
 
     private fun titleFromReminder(raw: String): String {

@@ -20,7 +20,10 @@ that it needs internet — it does not guess.
 | `hatırlatıcıları göster` / `listele` | Opens the reminders list. |
 | `not al: …` · `aklında tut …` · `kaydet …` | Saves a note to local memory. |
 | `notlarımı aç` / `göster` | Opens your notes. |
-| `projelerim` · `projeyi göster` | Opens your projects. |
+| `projelerim` · `projeleri göster` / `listele` | Opens your projects. |
+| `yeni proje: …` · `… projesi oluştur` / `kur` / `başlat` | Creates a project and opens it. |
+| `… projesine devam et` · `oyunuma devam` · `kaldığım yer` · `önceki projemi hatırla` | Recalls a project and reports its stored stages / decisions / open tasks (only real data). |
+| `kısa konuş` · `uzun anlat` · `esprili ol` · `profesyonel ol` · `samimi ol` | Learns a communication-style preference and keeps it across restarts. |
 | `el feneri aç` / `kapat` · `fener aç` | Toggles the flashlight (CameraManager torch). |
 | `şarj` · `pil durumu` · `batarya` | Reports battery level/charging. |
 | `depolama` · `boş alan` · `disk` | Reports free storage. |

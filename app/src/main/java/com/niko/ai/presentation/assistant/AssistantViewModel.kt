@@ -312,6 +312,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 tts.speak(event.text)
                 armSpeakingWatchdog(event.text)
                 event.navTarget?.let { _navEvents.tryEmit(it) }
+                maybeSummarize(convId)
             }
 
             is EngineEvent.Failure -> {
@@ -365,6 +366,19 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun appendMessage(message: Message) {
         _state.update { it.copy(messages = it.messages + message) }
+    }
+
+    /**
+     * Periodically refreshes an automatic summary memory for the conversation (4.0 §1/§8).
+     * Fire-and-forget and independent of the turn job so a new turn doesn't cancel it.
+     */
+    private fun maybeSummarize(convId: Long) {
+        val count = _state.value.messages.count { it.sender == Sender.USER || it.sender == Sender.NIKO }
+        if (count < 4 || count % 4 != 0) return
+        val title = _state.value.messages.firstOrNull { it.sender == Sender.USER }?.content?.take(40).orEmpty()
+        viewModelScope.launch {
+            runCatching { container.conversationSummaryUseCase.summarizeAndStore(convId, title) }
+        }
     }
 
     private fun pushSystem(text: String) {

@@ -11,8 +11,33 @@ data class MemoryEntity(
     val title: String,
     val content: String,
     val pinned: Boolean = false,
+    val importance: Int = 3,
+    val projectId: Long? = null,
     val createdAt: Long,
     val updatedAt: Long,
+)
+
+@Entity(tableName = "projects")
+data class ProjectEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String = "",
+    val status: String = "ACTIVE",
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "project_entries",
+    indices = [Index("projectId")],
+)
+data class ProjectEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val projectId: Long,
+    val type: String,
+    val content: String,
+    val done: Boolean = false,
+    val createdAt: Long,
 )
 
 @Entity(tableName = "conversations")

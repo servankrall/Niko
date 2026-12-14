@@ -7,8 +7,10 @@ import com.niko.ai.domain.ai.Role
 import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ResponseLength
+import com.niko.ai.domain.model.ProjectDetail
 import com.niko.ai.domain.model.ResponseSource
 import com.niko.ai.domain.repository.MemoryRepository
+import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.intelligence.providers.ProviderFactory
 import com.niko.ai.intelligence.providers.ProviderResolution
 import com.niko.ai.intelligence.providers.ProviderUnavailable
@@ -38,6 +40,7 @@ class ConversationEngine(
     private val executor: OfflineCommandExecutor,
     private val providerFactory: ProviderFactory,
     private val memoryRepository: MemoryRepository,
+    private val projectRepository: ProjectRepository,
 ) {
 
     fun respond(
@@ -72,7 +75,8 @@ class ConversationEngine(
             is Routing.Ai -> {
                 val provider = (resolution as ProviderResolution.Ready).provider
                 val memories = runCatching { memoryRepository.findRelevant(input, 5) }.getOrDefault(emptyList())
-                val system = NikoPersona.buildSystemPrompt(settings, memories)
+                val projectContext = runCatching { projectContextFor(input) }.getOrNull()
+                val system = NikoPersona.buildSystemPrompt(settings, memories, projectContext)
                 val messages = buildList {
                     add(ChatMessage(Role.SYSTEM, system))
                     addAll(history.takeLast(10))
@@ -107,6 +111,32 @@ class ConversationEngine(
                     }
                 }
                 if (!finished) emit(EngineEvent.Failure("Bağlantı beklenmedik şekilde kesildi."))
+            }
+        }
+    }
+
+    /** Finds a project the user's message refers to and renders its stored facts for grounding. */
+    private suspend fun projectContextFor(input: String): String? {
+        val project = projectRepository.findByName(input) ?: return null
+        val detail = projectRepository.detail(project.id) ?: return null
+        return formatProject(detail)
+    }
+
+    private fun formatProject(detail: ProjectDetail): String {
+        val p = detail.project
+        return buildString {
+            append("Proje: ${p.name}")
+            if (p.description.isNotBlank()) append(" — ${p.description.take(200)}")
+            detail.lastSessionSummary?.let { append("\nSon oturum özeti: ${it.content.take(200)}") }
+            if (detail.stages.isNotEmpty()) {
+                append("\nAşamalar: " + detail.stages.takeLast(3).joinToString("; ") { it.content.take(80) })
+            }
+            val open = detail.openTasks
+            if (open.isNotEmpty()) {
+                append("\nAçık görevler: " + open.take(5).joinToString("; ") { it.content.take(80) })
+            }
+            if (detail.decisions.isNotEmpty()) {
+                append("\nKararlar: " + detail.decisions.takeLast(3).joinToString("; ") { it.content.take(80) })
             }
         }
     }

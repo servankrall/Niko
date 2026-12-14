@@ -3,9 +3,11 @@ package com.niko.ai.presentation
 import android.Manifest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -16,6 +18,9 @@ import com.niko.ai.presentation.history.HistoryScreen
 import com.niko.ai.presentation.history.HistoryViewModel
 import com.niko.ai.presentation.memory.MemoryScreen
 import com.niko.ai.presentation.memory.MemoryViewModel
+import com.niko.ai.presentation.projects.ProjectDetailScreen
+import com.niko.ai.presentation.projects.ProjectsScreen
+import com.niko.ai.presentation.projects.ProjectsViewModel
 import com.niko.ai.presentation.reminders.RemindersScreen
 import com.niko.ai.presentation.reminders.RemindersViewModel
 import com.niko.ai.presentation.settings.SettingsScreen
@@ -27,6 +32,8 @@ object Routes {
     const val MEMORY = "memory"
     const val REMINDERS = "reminders"
     const val SETTINGS = "settings"
+    const val PROJECTS = "projects"
+    const val PROJECT_DETAIL = "project/{id}"
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -45,11 +52,13 @@ fun NikoNavHost(container: AppContainer) {
 
             LaunchedEffect(Unit) {
                 vm.navEvents.collect { target ->
-                    when (target) {
-                        "memory" -> navController.navigate(Routes.MEMORY)
-                        "reminders" -> navController.navigate(Routes.REMINDERS)
-                        "history" -> navController.navigate(Routes.HISTORY)
-                        "settings" -> navController.navigate(Routes.SETTINGS)
+                    when {
+                        target == "memory" -> navController.navigate(Routes.MEMORY)
+                        target == "reminders" -> navController.navigate(Routes.REMINDERS)
+                        target == "history" -> navController.navigate(Routes.HISTORY)
+                        target == "settings" -> navController.navigate(Routes.SETTINGS)
+                        target == "projects" -> navController.navigate(Routes.PROJECTS)
+                        target.startsWith("project/") -> navController.navigate(target)
                     }
                 }
             }
@@ -58,6 +67,7 @@ fun NikoNavHost(container: AppContainer) {
                 vm = vm,
                 onOpenHistory = { navController.navigate(Routes.HISTORY) },
                 onOpenMemory = { navController.navigate(Routes.MEMORY) },
+                onOpenProjects = { navController.navigate(Routes.PROJECTS) },
                 onOpenReminders = { navController.navigate(Routes.REMINDERS) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onMicClick = {
@@ -88,6 +98,24 @@ fun NikoNavHost(container: AppContainer) {
         composable(Routes.SETTINGS) {
             val vm = nikoViewModel { SettingsViewModel(container) }
             SettingsScreen(vm = vm, onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.PROJECTS) {
+            val vm = nikoViewModel { ProjectsViewModel(container) }
+            ProjectsScreen(
+                vm = vm,
+                onBack = { navController.popBackStack() },
+                onOpenProject = { id -> navController.navigate("project/$id") },
+            )
+        }
+
+        composable(
+            Routes.PROJECT_DETAIL,
+            arguments = listOf(navArgument("id") { type = NavType.LongType }),
+        ) { backStackEntry ->
+            val id = backStackEntry.arguments?.getLong("id") ?: 0L
+            val vm = nikoViewModel { ProjectsViewModel(container) }
+            ProjectDetailScreen(vm = vm, projectId = id, onBack = { navController.popBackStack() })
         }
     }
 }

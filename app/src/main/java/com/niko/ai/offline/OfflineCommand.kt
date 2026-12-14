@@ -1,6 +1,8 @@
 package com.niko.ai.offline
 
+import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.RepeatMode
+import com.niko.ai.domain.model.ResponseLength
 import com.niko.ai.domain.model.ResponseSource
 
 /** External app targets Niko can open via official Android intents / app categories. */
@@ -27,6 +29,10 @@ sealed interface OfflineCommand {
     ) : OfflineCommand
     data object ShowReminders : OfflineCommand
     data object ShowProjects : OfflineCommand
+    /** "oyunuma devam edelim" / "X projesine devam et" — recall a project and its progress. */
+    data class ContinueProject(val query: String?) : OfflineCommand
+    /** "yeni proje: X" / "X projesi oluştur" — create a project. */
+    data class CreateProject(val name: String) : OfflineCommand
     data class RememberNote(val content: String) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     data object GoOffline : OfflineCommand
@@ -36,6 +42,12 @@ sealed interface OfflineCommand {
     data object StorageQuery : OfflineCommand
     data object NetworkQuery : OfflineCommand
     data object Capabilities : OfflineCommand
+    /** "kısa konuş", "profesyonel ol" — learn & persist a communication-style preference. */
+    data class SetPreference(
+        val length: ResponseLength? = null,
+        val personality: Personality? = null,
+        val label: String,
+    ) : OfflineCommand
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.niko.ai
 
+import com.niko.ai.domain.model.Personality
+import com.niko.ai.domain.model.ResponseLength
 import com.niko.ai.offline.AppTarget
 import com.niko.ai.offline.OfflineCommand
 import com.niko.ai.offline.OfflineCommandParser
@@ -41,8 +43,47 @@ class OfflineCommandParserTest {
     }
 
     @Test
-    fun rememberPreviousProjectIsProjectLookup() {
-        assertTrue(parser.parse("Önceki projemi hatırla") is OfflineCommand.ShowProjects)
+    fun recallPreviousProjectContinuesProject() {
+        // "Recall my previous project" should recall a project + its stored progress, not just list.
+        assertTrue(parser.parse("Önceki projemi hatırla") is OfflineCommand.ContinueProject)
+    }
+
+    @Test
+    fun continueGameProject() {
+        assertTrue(parser.parse("oyunuma devam edelim") is OfflineCommand.ContinueProject)
+    }
+
+    @Test
+    fun createProjectWithColonName() {
+        val cmd = parser.parse("yeni proje: Niko mobil uygulaması")
+        assertTrue(cmd is OfflineCommand.CreateProject)
+        assertEquals("Niko mobil uygulaması", (cmd as OfflineCommand.CreateProject).name)
+    }
+
+    @Test
+    fun createProjectWithoutColonStripsBoilerplate() {
+        val cmd = parser.parse("bisiklet turu projesi oluştur")
+        assertTrue(cmd is OfflineCommand.CreateProject)
+        assertEquals("bisiklet turu", (cmd as OfflineCommand.CreateProject).name)
+    }
+
+    @Test
+    fun listProjects() {
+        assertTrue(parser.parse("projelerim neler?") is OfflineCommand.ShowProjects)
+    }
+
+    @Test
+    fun shortPreference() {
+        val cmd = parser.parse("bundan sonra daha kısa konuş")
+        assertTrue(cmd is OfflineCommand.SetPreference)
+        assertEquals(ResponseLength.SHORT, (cmd as OfflineCommand.SetPreference).length)
+    }
+
+    @Test
+    fun wittyPreference() {
+        val cmd = parser.parse("biraz esprili ol")
+        assertTrue(cmd is OfflineCommand.SetPreference)
+        assertEquals(Personality.WITTY, (cmd as OfflineCommand.SetPreference).personality)
     }
 
     @Test

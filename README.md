@@ -27,6 +27,11 @@ connects to a real Android system or clearly tells the user it is unavailable:
   no LLM.
 - Reminders are real **`WorkManager`** jobs that survive reboot and post real
   notifications.
+- **Personal memory & a Smart Project Manager** persist to Room: memories are
+  ranked by importance/recency and de-duplicated, projects track stages, decisions
+  and tasks, and conversation summaries are **deterministic** — Niko restates what
+  was actually said and never invents memories or project progress. Style
+  preferences ("kısa konuş", "profesyonel ol") are learned and survive restarts.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 

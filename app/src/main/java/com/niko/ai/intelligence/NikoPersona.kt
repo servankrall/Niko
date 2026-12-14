@@ -15,7 +15,11 @@ import java.util.Date
  */
 object NikoPersona {
 
-    fun buildSystemPrompt(settings: NikoSettings, memories: List<Memory>): String {
+    fun buildSystemPrompt(
+        settings: NikoSettings,
+        memories: List<Memory>,
+        projectContext: String? = null,
+    ): String {
         val name = settings.assistantName.ifBlank { "Niko" }
         val now = SimpleDateFormat("d MMMM yyyy, EEEE HH:mm", TURKISH).format(Date())
 
@@ -46,6 +50,12 @@ object NikoPersona {
             ""
         }
 
+        val projectBlock = if (!projectContext.isNullOrBlank()) {
+            "\n\nİlgili proje (yalnızca buradaki gerçek bilgileri kullan, uydurma):\n$projectContext\n"
+        } else {
+            ""
+        }
+
         return buildString {
             append("Senin adın $name. Türkçe konuşan, kişisel bir yapay zekâ asistanısın.\n")
             append("Şu an: $now.\n\n")
@@ -62,6 +72,7 @@ object NikoPersona {
             append("- Bir Android uygulamasının içindesin. Uygulama açma, hatırlatıcı kurma, saat/pil gibi cihaz işlemleri uygulamanın komut sistemiyle yapılır; bunları sen doğrudan yapmış gibi konuşma.\n")
             append("- Gerçek bir insan olduğunu iddia etme; sen bir yapay zekâ asistanısın.\n")
             append(memoryBlock)
+            append(projectBlock)
         }
     }
 }

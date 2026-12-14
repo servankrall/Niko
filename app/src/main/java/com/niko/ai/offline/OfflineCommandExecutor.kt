@@ -5,9 +5,11 @@ import com.niko.ai.core.normalizeTr
 import com.niko.ai.domain.model.Memory
 import com.niko.ai.domain.model.MemoryCategory
 import com.niko.ai.domain.model.NikoSettings
+import com.niko.ai.domain.model.ProjectDetail
 import com.niko.ai.domain.model.Reminder
 import com.niko.ai.domain.model.ResponseSource
 import com.niko.ai.domain.repository.MemoryRepository
+import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
 import com.niko.ai.tools.AndroidTools
@@ -22,6 +24,7 @@ class OfflineCommandExecutor(
     private val reminderRepository: ReminderRepository,
     private val reminderScheduler: ReminderScheduler,
     private val memoryRepository: MemoryRepository,
+    private val projectRepository: ProjectRepository,
     private val settingsRepository: SettingsRepository,
 ) {
 
@@ -79,14 +82,37 @@ class OfflineCommandExecutor(
         }
 
         OfflineCommand.ShowProjects -> {
-            val projects = memoryRepository.byCategory(MemoryCategory.PROJECT)
+            val projects = projectRepository.all()
             val text = if (projects.isEmpty()) {
-                "Kayıtlı projen yok. \"Not al: ... projesi\" diyerek ekleyebilirsin."
+                "Kayıtlı projen yok. \"Yeni proje: ...\" diyerek oluşturabilirsin."
             } else {
-                val lines = projects.take(8).joinToString("\n") { "• ${it.title}" }
+                val lines = projects.take(8).joinToString("\n") { "• ${it.name}" }
                 "Kayıtlı projelerin:\n$lines"
             }
-            CommandResult(text, navTarget = "memory")
+            CommandResult(text, navTarget = "projects")
+        }
+
+        is OfflineCommand.CreateProject -> {
+            val id = projectRepository.create(command.name)
+            CommandResult(
+                "\"${command.name}\" projesini oluşturdum. Aşama, karar ve görevleri ekleyebilirsin.",
+                navTarget = "project/$id",
+            )
+        }
+
+        is OfflineCommand.ContinueProject -> {
+            val project = command.query?.let { projectRepository.findByName(it) }
+                ?: projectRepository.mostRecentActive()
+            if (project == null) {
+                CommandResult(
+                    "Devam edebileceğim kayıtlı bir proje bulamadım. \"Yeni proje: ...\" diyerek oluşturabiliriz.",
+                    success = false,
+                    navTarget = "projects",
+                )
+            } else {
+                val detail = projectRepository.detail(project.id)
+                CommandResult(buildProjectRecall(detail), navTarget = "project/${project.id}")
+            }
         }
 
         is OfflineCommand.RememberNote -> {
@@ -161,6 +187,54 @@ class OfflineCommandExecutor(
         }
 
         OfflineCommand.Capabilities -> CommandResult(CAPABILITIES_TR, source = ResponseSource.OFFLINE)
+
+        is OfflineCommand.SetPreference -> {
+            settingsRepository.update { s ->
+                s.copy(
+                    responseLength = command.length ?: s.responseLength,
+                    personality = command.personality ?: s.personality,
+                )
+            }
+            val memo = buildString {
+                command.length?.let { append("Kullanıcı yanıt uzunluğu tercihi: ${it.name}. ") }
+                command.personality?.let { append("Kullanıcı ton/kişilik tercihi: ${it.name}.") }
+            }.trim()
+            if (memo.isNotBlank()) {
+                memoryRepository.saveSmart(
+                    Memory(
+                        category = MemoryCategory.PREFERENCE,
+                        title = "İletişim tercihi",
+                        content = memo,
+                        importance = 4,
+                    ),
+                )
+            }
+            CommandResult("Tamam, ${command.label}.")
+        }
+    }
+
+    /** Honest project recall — reports ONLY what is stored; invents nothing. */
+    private fun buildProjectRecall(detail: ProjectDetail?): String {
+        if (detail == null) return "Projeyi bulamadım."
+        val p = detail.project
+        val sb = StringBuilder()
+        sb.append("\"${p.name}\" projesine devam ediyoruz.")
+        if (p.description.isNotBlank()) sb.append(" ${p.description.take(160)}")
+        val summary = detail.lastSessionSummary
+        if (summary != null) {
+            sb.append("\nSon durum: ${summary.content.take(200)}")
+        } else {
+            detail.stages.lastOrNull()?.let { sb.append("\nSon aşama: ${it.content.take(160)}") }
+        }
+        val open = detail.openTasks
+        if (open.isNotEmpty()) {
+            sb.append("\nAçık görevler:")
+            open.take(5).forEach { sb.append("\n• ${it.content.take(120)}") }
+        }
+        if (detail.entries.isEmpty()) {
+            sb.append("\nHenüz bu projeye aşama, karar ya da görev eklenmemiş. İstersen birlikte ekleyelim.")
+        }
+        return sb.toString()
     }
 
     private fun formatNumber(value: Double): String {

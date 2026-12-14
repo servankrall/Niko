@@ -9,16 +9,21 @@ import androidx.room.Update
 import com.niko.ai.data.db.entity.ConversationEntity
 import com.niko.ai.data.db.entity.MemoryEntity
 import com.niko.ai.data.db.entity.MessageEntity
+import com.niko.ai.data.db.entity.ProjectEntity
+import com.niko.ai.data.db.entity.ProjectEntryEntity
 import com.niko.ai.data.db.entity.ReminderEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MemoryDao {
-    @Query("SELECT * FROM memories ORDER BY pinned DESC, updatedAt DESC")
+    @Query("SELECT * FROM memories ORDER BY pinned DESC, importance DESC, updatedAt DESC")
     fun observeAll(): Flow<List<MemoryEntity>>
 
-    @Query("SELECT * FROM memories WHERE category = :category ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM memories WHERE category = :category ORDER BY importance DESC, updatedAt DESC")
     suspend fun byCategory(category: String): List<MemoryEntity>
+
+    @Query("SELECT * FROM memories WHERE projectId = :projectId ORDER BY updatedAt DESC")
+    suspend fun byProject(projectId: Long): List<MemoryEntity>
 
     @Query(
         """
@@ -30,7 +35,7 @@ interface MemoryDao {
     )
     suspend fun search(query: String, limit: Int = 20): List<MemoryEntity>
 
-    @Query("SELECT * FROM memories ORDER BY pinned DESC, updatedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM memories ORDER BY pinned DESC, importance DESC, updatedAt DESC LIMIT :limit")
     suspend fun recent(limit: Int = 50): List<MemoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -120,4 +125,55 @@ interface ReminderDao {
 
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface ProjectDao {
+    @Query("SELECT * FROM projects ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM projects ORDER BY updatedAt DESC")
+    suspend fun all(): List<ProjectEntity>
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    suspend fun byId(id: Long): ProjectEntity?
+
+    @Query("SELECT * FROM projects WHERE status != 'DONE' ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun mostRecentActive(): ProjectEntity?
+
+    @Insert
+    suspend fun insert(project: ProjectEntity): Long
+
+    @Update
+    suspend fun update(project: ProjectEntity)
+
+    @Query("UPDATE projects SET updatedAt = :ts WHERE id = :id")
+    suspend fun touch(id: Long, ts: Long)
+
+    @Query("DELETE FROM projects WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface ProjectEntryDao {
+    @Query("SELECT * FROM project_entries WHERE projectId = :projectId ORDER BY createdAt ASC")
+    fun observeForProject(projectId: Long): Flow<List<ProjectEntryEntity>>
+
+    @Query("SELECT * FROM project_entries WHERE projectId = :projectId ORDER BY createdAt ASC")
+    suspend fun forProject(projectId: Long): List<ProjectEntryEntity>
+
+    @Insert
+    suspend fun insert(entry: ProjectEntryEntity): Long
+
+    @Update
+    suspend fun update(entry: ProjectEntryEntity)
+
+    @Query("UPDATE project_entries SET done = :done WHERE id = :id")
+    suspend fun setDone(id: Long, done: Boolean)
+
+    @Query("DELETE FROM project_entries WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM project_entries WHERE projectId = :projectId")
+    suspend fun deleteForProject(projectId: Long)
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Mic
@@ -59,6 +60,7 @@ fun AssistantScreen(
     vm: AssistantViewModel,
     onOpenHistory: () -> Unit,
     onOpenMemory: () -> Unit,
+    onOpenProjects: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
     onMicClick: () -> Unit,
@@ -83,6 +85,7 @@ fun AssistantScreen(
             offlineOnly = state.offlineOnly,
             onOpenHistory = onOpenHistory,
             onOpenMemory = onOpenMemory,
+            onOpenProjects = onOpenProjects,
             onOpenReminders = onOpenReminders,
             onOpenSettings = onOpenSettings,
         )
@@ -172,6 +175,7 @@ private fun TopBar(
     offlineOnly: Boolean,
     onOpenHistory: () -> Unit,
     onOpenMemory: () -> Unit,
+    onOpenProjects: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -188,6 +192,9 @@ private fun TopBar(
         }
         IconButton(onClick = onOpenMemory) {
             Icon(Icons.Rounded.Lightbulb, contentDescription = "Hafıza", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = onOpenProjects) {
+            Icon(Icons.Rounded.FolderSpecial, contentDescription = "Projeler", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onOpenReminders) {
             Icon(Icons.Rounded.Notifications, contentDescription = "Hatırlatıcılar", tint = MaterialTheme.colorScheme.onSurfaceVariant)

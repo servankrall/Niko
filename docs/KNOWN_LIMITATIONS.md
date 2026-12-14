@@ -45,6 +45,31 @@ capability.
 - **Not verified on hardware** (see on-device note above). Treat as a best-effort
   v1 feature.
 
+## Personal memory & projects (4.0 Phase A)
+
+- **Code-complete and unit-tested, but not verified on hardware.** The smarter
+  memory engine, conversation summaries, Smart Project Manager and preference
+  learning compile into the signed APK and their core logic is covered by unit
+  tests, but the UI flows and end-to-end behaviour have not been run on a device
+  this round. See [TESTING.md](TESTING.md).
+- **Memory retrieval is keyword-based, not semantic embeddings.** Ranking combines
+  keyword overlap with importance, recency and category. It is fully on-device and
+  free, but it will not match paraphrases the way an embedding model would.
+- **Conversation summaries are deterministic, not LLM-written.** They restate real
+  message snippets and counts only. This is a deliberate honesty guarantee (Niko
+  never invents what was said), at the cost of the fluency an LLM summary would
+  have. When an AI provider is configured, richer summaries could be layered on
+  later.
+- **Project recall only reports stored data.** If a project has no stages,
+  decisions, tasks or summaries yet, Niko says so rather than inventing progress.
+- **Automatic reminders are not created.** Niko may surface useful reminders based
+  on explicitly saved tasks, but it does not create reminders without your action.
+- **Database upgrade is destructive in this build.** The Room schema moved to v2
+  (projects + memory importance). To stay simple and avoid a half-working
+  migration, upgrading over an older install **clears the local database**
+  (notes, reminders, history). This is acceptable for the current dev/test builds;
+  a proper migration should be added before a build with real user data.
+
 ## AI features
 
 - **No provider is bundled.** You must configure an AI provider or the backend

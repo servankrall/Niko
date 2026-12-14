@@ -7,12 +7,15 @@ import com.niko.ai.data.db.NikoDatabase
 import com.niko.ai.data.networking.ConnectivityObserverImpl
 import com.niko.ai.data.repository.ConversationRepositoryImpl
 import com.niko.ai.data.repository.MemoryRepositoryImpl
+import com.niko.ai.data.repository.ProjectRepositoryImpl
 import com.niko.ai.data.repository.ReminderRepositoryImpl
 import com.niko.ai.data.settings.SettingsRepositoryImpl
 import com.niko.ai.domain.repository.ConversationRepository
 import com.niko.ai.domain.repository.MemoryRepository
+import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
+import com.niko.ai.intelligence.memory.ConversationSummaryUseCase
 import com.niko.ai.intelligence.ConversationEngine
 import com.niko.ai.intelligence.TaskRouter
 import com.niko.ai.intelligence.net.SseChatClient
@@ -51,6 +54,9 @@ class AppContainer(context: Context) {
         ConversationRepositoryImpl(database.conversationDao(), database.messageDao())
     }
     val reminderRepository: ReminderRepository by lazy { ReminderRepositoryImpl(database.reminderDao()) }
+    val projectRepository: ProjectRepository by lazy {
+        ProjectRepositoryImpl(database.projectDao(), database.projectEntryDao())
+    }
     val secureStore: SecureStore by lazy { SecureStore(appContext) }
     val connectivityObserver: ConnectivityObserver by lazy { ConnectivityObserverImpl(appContext) }
 
@@ -97,12 +103,17 @@ class AppContainer(context: Context) {
             reminderRepository = reminderRepository,
             reminderScheduler = reminderScheduler,
             memoryRepository = memoryRepository,
+            projectRepository = projectRepository,
             settingsRepository = settingsRepository,
         )
     }
     val taskRouter: TaskRouter by lazy { TaskRouter(offlineParser) }
     val conversationEngine: ConversationEngine by lazy {
-        ConversationEngine(taskRouter, offlineExecutor, providerFactory, memoryRepository)
+        ConversationEngine(taskRouter, offlineExecutor, providerFactory, memoryRepository, projectRepository)
+    }
+
+    val conversationSummaryUseCase: ConversationSummaryUseCase by lazy {
+        ConversationSummaryUseCase(conversationRepository, memoryRepository)
     }
 
     // --- Voice (app-scoped singletons) ---

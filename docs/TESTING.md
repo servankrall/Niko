@@ -9,25 +9,33 @@ It is deliberately honest about the gaps.
 
 | Task | Result |
 |------|--------|
-| `./gradlew :app:assembleDebug` | **SUCCESS** → `app/build/outputs/apk/debug/app-debug.apk` (~27.9 MB) |
-| `./gradlew :app:assembleRelease` (signed) | **SUCCESS** → `app/build/outputs/apk/release/app-release.apk` (~20.8 MB) |
+| `./gradlew :app:assembleDebug` | **SUCCESS** → `app/build/outputs/apk/debug/app-debug.apk` (~27 MB) |
+| `./gradlew :app:assembleRelease` (signed) | **SUCCESS** → `app/build/outputs/apk/release/app-release.apk` (~20 MB) |
 | APK signature (`apksigner verify`) | **Valid** — Signer #1 `CN=Niko AI` |
 | Package metadata (`aapt dump badging`) | `com.niko.ai`, versionCode 1, versionName 1.0, minSdk 26, targetSdk 35, launcher `com.niko.ai.MainActivity` |
 
 Only non-blocking deprecation warnings remain (`Icons.Rounded.Send`,
 `Modifier.menuAnchor()`).
 
-### Unit tests — `./gradlew :app:testDebugUnitTest` → **17/17 passing**
+### Unit tests — `./gradlew :app:testDebugUnitTest` → **53/53 passing**
 
 | Suite | Tests | Covers |
 |-------|-------|--------|
 | `CalculatorTest` | 5 | Safe arithmetic evaluator: precedence, parentheses, division, invalid input. |
-| `OfflineCommandParserTest` | 10 | Turkish command routing; e.g. small talk ("merhaba, bugün nasılsın?") correctly goes to the AI, not the date rule. |
+| `OfflineCommandParserTest` | 16 | Turkish command routing, including the new project commands (create / continue / list) and preference learning ("kısa konuş", "esprili ol"); small talk ("merhaba, bugün nasılsın?") correctly goes to the AI, not the date rule. |
 | `TextUtilsTest` | 2 | Turkish normalization (İ/ı, ş, ğ, ö, ç, ü), keyword extraction. |
+| `WakeWordMatcherTest` | 5 | "Hey Niko" fuzzy matching across common mishearings; rejects "nikon camera" and unrelated speech. |
+| `MemoryRankerTest` | 6 | Relevance ranking by keyword overlap + importance + recency + category; empty-query importance/recency fallback; limit respected. |
+| `MemoryDeduplicatorTest` | 7 | Near-duplicate detection (Jaccard overlap + containment shortcut), scoped to the same category; picks the closest match. |
+| `ProjectMatcherTest` | 6 | Fuzzy project-name matching for recall (name-in-phrase and shared-prefix); returns null when nothing fits well. |
+| `ConversationSummarizerTest` | 6 | Deterministic summaries that only restate real message snippets and counts — never invent content; clipping and topic extraction. |
 
-> A real parser bug was caught and fixed by these tests: the date rule matched
+> Two real bugs were caught and fixed by these tests. (1) The date rule matched
 > the substring `gun` inside `bugün`, mis-routing "bugün nasılsın?" to a date
-> answer. Fixed with a word-boundary match.
+> answer — fixed with a word-boundary match. (2) Project creation only matched the
+> bare "proje oluştur" and missed the natural inflected "…projesi oluştur" — fixed
+> with an adjacency-aware regex that still ignores non-adjacent verbs like
+> "projeye görev ekle".
 
 ### Backend — verified ✅
 
@@ -75,6 +83,34 @@ engine never reports done. The "Hey Niko" wake word was added as an opt-in
 microphone foreground service. All of this compiles and packages into the signed
 APK, but none of it has been exercised on real hardware — please verify on a
 device.
+
+### Personal memory & project brain (4.0 Phase A) — code-complete, compiles ✅ / on-device ⚠️
+
+The 4.0 "advanced personal intelligence" groundwork is implemented and unit-tested
+as pure logic, then wired into the app:
+
+- **Smarter memory:** memories now carry an importance (1–5) and optional project
+  link; retrieval ranks by keyword overlap + importance + recency + category
+  (`MemoryRanker`), and near-duplicates are merged instead of piling up
+  (`MemoryDeduplicator`, via `saveSmart`). Retrieval is **keyword-based, on-device —
+  not embeddings.**
+- **Conversation summaries:** `ConversationSummarizer` produces a **deterministic,
+  offline** summary that only restates real messages and counts — it cannot invent
+  content. It is stored as a CONVERSATION memory after enough turns.
+- **Smart Project Manager:** create/continue/list projects by voice or in a new
+  Projects UI (list + detail with stages, decisions, tasks, notes and auto session
+  summaries). Project recall (`ProjectMatcher` + the executor) reports **only stored
+  data** and says "henüz … eklenmemiş" when a project is empty — it never fabricates
+  progress.
+- **Preference learning:** phrases like "kısa konuş" or "profesyonel ol" update the
+  persisted settings and are stored as a PREFERENCE memory, so the chosen style
+  survives restarts.
+
+The new logic is covered by the `MemoryRanker`, `MemoryDeduplicator`,
+`ProjectMatcher` and `ConversationSummarizer` unit tests above, and the Room/engine
+layers compile into the signed APK. The **UI flows, Room v2 migration, and the
+end-to-end recall/summary behaviour have not been exercised on real hardware** —
+please verify on a device.
 
 ## How to reproduce
 
