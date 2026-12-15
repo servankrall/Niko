@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
@@ -70,6 +71,7 @@ fun AssistantScreen(
     onOpenMemory: () -> Unit,
     onOpenProjects: () -> Unit,
     onOpenVision: () -> Unit,
+    onOpenDocument: () -> Unit,
     onOpenSuggestions: () -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenAgent: () -> Unit,
@@ -100,6 +102,7 @@ fun AssistantScreen(
             onOpenMemory = onOpenMemory,
             onOpenProjects = onOpenProjects,
             onOpenVision = onOpenVision,
+            onOpenDocument = onOpenDocument,
             onOpenSuggestions = onOpenSuggestions,
             onOpenDashboard = onOpenDashboard,
             onOpenAgent = onOpenAgent,
@@ -195,6 +198,7 @@ private fun TopBar(
     onOpenMemory: () -> Unit,
     onOpenProjects: () -> Unit,
     onOpenVision: () -> Unit,
+    onOpenDocument: () -> Unit,
     onOpenSuggestions: () -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenAgent: () -> Unit,
@@ -231,6 +235,11 @@ private fun TopBar(
                     text = { Text("Ajan") },
                     leadingIcon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
                     onClick = { menuOpen = false; onOpenAgent() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Belge Analizi") },
+                    leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenDocument() },
                 )
                 DropdownMenuItem(
                     text = { Text("Öneriler") },

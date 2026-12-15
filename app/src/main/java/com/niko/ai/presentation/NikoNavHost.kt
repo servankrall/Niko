@@ -33,6 +33,8 @@ import com.niko.ai.presentation.research.ResearchScreen
 import com.niko.ai.presentation.research.ResearchViewModel
 import com.niko.ai.presentation.settings.SettingsScreen
 import com.niko.ai.presentation.settings.SettingsViewModel
+import com.niko.ai.presentation.document.DocumentScreen
+import com.niko.ai.presentation.document.DocumentViewModel
 import com.niko.ai.presentation.vision.VisionScreen
 import com.niko.ai.presentation.vision.VisionViewModel
 
@@ -46,6 +48,7 @@ object Routes {
     const val PROJECTS = "projects"
     const val PROJECT_DETAIL = "project/{id}"
     const val VISION = "vision"
+    const val DOCUMENT = "document"
     const val SUGGESTIONS = "suggestions"
     const val DASHBOARD = "dashboard"
     const val AGENT = "agent"
@@ -77,6 +80,7 @@ fun NikoNavHost(container: AppContainer) {
                         target == "settings" -> navController.navigate(Routes.SETTINGS)
                         target == "projects" -> navController.navigate(Routes.PROJECTS)
                         target == "vision" -> navController.navigate(Routes.VISION)
+                        target == "document" -> navController.navigate(Routes.DOCUMENT)
                         target == "suggestions" -> navController.navigate(Routes.SUGGESTIONS)
                         target == "dashboard" -> navController.navigate(Routes.DASHBOARD)
                         target == "agent" || target.startsWith("agent?") ->
@@ -94,6 +98,7 @@ fun NikoNavHost(container: AppContainer) {
                 onOpenMemory = { navController.navigate(Routes.MEMORY) },
                 onOpenProjects = { navController.navigate(Routes.PROJECTS) },
                 onOpenVision = { navController.navigate(Routes.VISION) },
+                onOpenDocument = { navController.navigate(Routes.DOCUMENT) },
                 onOpenSuggestions = { navController.navigate(Routes.SUGGESTIONS) },
                 onOpenDashboard = { navController.navigate(Routes.DASHBOARD) },
                 onOpenAgent = { navController.navigate(Routes.AGENT) },
@@ -161,6 +166,11 @@ fun NikoNavHost(container: AppContainer) {
         composable(Routes.VISION) {
             val vm = nikoViewModel { VisionViewModel(container) }
             VisionScreen(vm = vm, onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.DOCUMENT) {
+            val vm = nikoViewModel { DocumentViewModel(container) }
+            DocumentScreen(vm = vm, onBack = { navController.popBackStack() })
         }
 
         composable(Routes.SUGGESTIONS) {

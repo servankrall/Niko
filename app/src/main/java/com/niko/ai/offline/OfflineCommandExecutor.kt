@@ -104,6 +104,13 @@ class OfflineCommandExecutor(
                 navTarget = "vision",
             )
 
+        OfflineCommand.OpenDocument ->
+            CommandResult(
+                "Belge analizini açıyorum. Bir PDF ya da metin dosyası seç; metni cihazda çıkarırım, " +
+                    "çevrimiçiysem özetleyebilir ya da sorularını yalnızca belgeye dayanarak yanıtlayabilirim.",
+                navTarget = "document",
+            )
+
         OfflineCommand.OpenSuggestions ->
             CommandResult(
                 "Kayıtlı projelerine ve hatırlatıcılarına bakıp önerilerimi getiriyorum.",

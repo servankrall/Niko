@@ -114,6 +114,18 @@ class OfflineCommandParser {
             return OfflineCommand.OpenAgent(agentGoal(raw))
         }
 
+        // --- Document Analysis (5.0 §7): open the document screen for PDF / text extraction. ---
+        // Needs a document noun; the vision rule already owns image words, so "belgeyi oku" is
+        // unambiguous. "pdf" is a strong signal on its own; "belge"/"dosya" require a read verb so
+        // ordinary "aç"/"oku" don't misfire, and "belgesel" (documentary) is excluded explicitly.
+        run {
+            val readVerb = n.contains("oku") || n.contains("analiz") || n.contains("ozetle") ||
+                n.contains("incele") || n.contains("ac") || n.contains("goster") || n.contains("yukle")
+            val docNoun = n.contains("pdf") ||
+                ((n.contains("belge") || n.contains("dosya")) && readVerb && !n.contains("belgesel"))
+            if (docNoun) return OfflineCommand.OpenDocument
+        }
+
         // --- Smart Personal Knowledge search (5.0 §5) ---
         // Search the on-device memory. Trigger on memory words ("hafızamda …"), "ne biliyorsun"
         // style questions, or "X hakkında bilgi". Placed before research so "hafızamda X ara" is a

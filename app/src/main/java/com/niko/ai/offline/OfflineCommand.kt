@@ -31,6 +31,8 @@ sealed interface OfflineCommand {
     data object ShowProjects : OfflineCommand
     /** "fotoğrafı oku" / "görseli analiz et" — open the Visual Intelligence screen (4.0 §5). */
     data object OpenVision : OfflineCommand
+    /** "pdf oku" / "belgeyi özetle" — open Document Analysis (5.0 §7): on-device text extraction. */
+    data object OpenDocument : OfflineCommand
     /** "önerilerin ne" / "bugün ne var" — open proactive suggestions from stored data (4.0 §7). */
     data object OpenSuggestions : OfflineCommand
     /** "panelim" / "günlük özet" / "genel bakış" — open the Smart Daily Dashboard (5.0 §8 & §11). */

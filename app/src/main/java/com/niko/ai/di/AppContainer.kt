@@ -27,6 +27,8 @@ import com.niko.ai.intelligence.research.ResearchClient
 import com.niko.ai.intelligence.research.ResearchUseCase
 import com.niko.ai.intelligence.vision.MlKitOcr
 import com.niko.ai.intelligence.vision.VisionClient
+import com.niko.ai.intelligence.document.DocumentExtractor
+import com.niko.ai.intelligence.document.DocumentUseCase
 import com.niko.ai.intelligence.vision.VisionUseCase
 import com.niko.ai.offline.OfflineCommandExecutor
 import com.niko.ai.offline.OfflineCommandParser
@@ -110,6 +112,16 @@ class AppContainer(context: Context) {
             providerFactory = providerFactory,
             visionClient = visionClient,
             ocr = mlKitOcr,
+        )
+    }
+
+    // --- Document Analysis (5.0 §7): on-device text extraction + optional grounded AI summary ---
+    val documentUseCase: DocumentUseCase by lazy {
+        DocumentUseCase(
+            settingsRepository = settingsRepository,
+            connectivity = connectivityObserver,
+            providerFactory = providerFactory,
+            extractor = DocumentExtractor(appContext),
         )
     }
 

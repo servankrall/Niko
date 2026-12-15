@@ -36,6 +36,12 @@ connects to a real Android system or clearly tells the user it is unavailable:
   with a vision-capable AI provider (when online and configured) or extracts text
   **offline** with on-device OCR (ML Kit, bundled model). It labels which path it used
   and says honestly when online analysis isn't available.
+- **Document analysis** (new): the "Belge Analizi" screen reads a **PDF or text file** and
+  extracts its text **on-device, offline, with no API key** (bundled PDFBox for PDFs). You can
+  always read the real extracted text; optionally, when online and a provider is configured,
+  Niko summarizes it or answers your questions **grounded strictly on that text** — and says
+  "bu belgede bu bilgi yok" rather than inventing. A scanned (image-only) PDF is reported
+  honestly as having no readable text, not guessed at.
 - **Proactive suggestions** (new): a read-only "Öneriler" screen surfaces help built
   **only** from explicitly stored data — upcoming reminders and open project tasks.
   Niko may *propose* a reminder for an open task, but it **never creates one without

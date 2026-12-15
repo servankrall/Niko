@@ -242,6 +242,23 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun pdfOpensDocument() {
+        assertTrue(parser.parse("pdf oku") is OfflineCommand.OpenDocument)
+    }
+
+    @Test
+    fun summarizeDocumentOpensDocument() {
+        assertTrue(parser.parse("belgeyi özetle") is OfflineCommand.OpenDocument)
+        assertTrue(parser.parse("dosyayı oku") is OfflineCommand.OpenDocument)
+    }
+
+    @Test
+    fun documentaryIsNotDocumentAnalysis() {
+        // "belgesel aç" (open a documentary) contains "belge" but must NOT open document analysis.
+        assertTrue(parser.parse("belgesel aç") !is OfflineCommand.OpenDocument)
+    }
+
+    @Test
     fun openCameraStillOpensApp() {
         val cmd = parser.parse("kamerayı aç")
         assertTrue(cmd is OfflineCommand.OpenExternalApp)

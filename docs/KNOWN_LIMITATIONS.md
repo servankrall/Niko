@@ -245,11 +245,37 @@ capability.
 - **Tool-calling from the AI** is scaffolded through an allowlisted tool registry,
   but the online model is used primarily for conversation in v1.0; the richest
   tool execution paths are the offline/local ones.
-- **File & image analysis:** PDFBox is wired into the app, but there is no
-  dedicated document/image-analysis UI in this release.
+- **File & image analysis:** image analysis ships as Visual Intelligence (4.0 §5)
+  and document analysis as the "Belge Analizi" screen (5.0 §7, below) — both real,
+  not stubs.
 - **Web research** is implemented as Smart Research Mode (4.0 §6, below) — a real
   backend search with real sources, not a stub. It is not a full browsing agent: it
   searches and summarises, it does not click through or fill forms on pages.
+
+## Document analysis (5.0 §7)
+
+- **Extraction logic tested; screen not verified on a device.** `DocumentTextCleaner`
+  and `DocumentSummaryPromptBuilder` are unit-tested (normalisation, word counting,
+  word-boundary truncation, grounded prompting, truncation disclosure). The file
+  picker, PDFBox extraction and the screen have not been run on hardware.
+- **Text extraction only — no OCR of scanned PDFs.** Text is pulled from PDFs with the
+  bundled PDFBox and from text files directly, on-device and keyless. An image-only
+  (scanned) PDF has no text layer, so Niko reports "no readable text (may be scanned)"
+  rather than guessing. Running OCR over PDF page images is not done in this release.
+- **Supported inputs are PDF and text files.** `.pdf` and `text/*` (incl. `.txt`,
+  `.md`, `.csv`, `.log`, `.json`); other types are declined honestly. Office formats
+  (`.docx`, `.pptx`, …) are not parsed.
+- **Large files are capped.** Extraction stops at ~80 PDF pages / ~200k characters
+  (2 MB for text files); the UI flags when only the first part was taken, and the AI
+  summary is told it saw only part of the document.
+- **The summary needs an online AI provider; extraction does not.** Pulling and reading
+  the text works fully offline with no key. The optional summary/Q&A step runs only when
+  online with a provider configured and offline-only mode off; otherwise Niko says so and
+  still shows the extracted text. The summary is grounded strictly on the extracted text
+  (temperature 0.2) and instructed to say when an answer is not in the document — but, as
+  with any third-party model, grounding is steered, not guaranteed.
+- **Password-protected or corrupt PDFs** are reported as unreadable with a reason, not
+  bypassed.
 
 ## Backend
 
