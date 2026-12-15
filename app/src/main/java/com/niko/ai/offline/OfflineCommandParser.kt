@@ -94,6 +94,17 @@ class OfflineCommandParser {
             }
         }
 
+        // --- Smart Daily Dashboard (5.0 §8 & §11) ---
+        // Distinct trigger words so this never collides with suggestions, date queries ("gün" is
+        // only matched as a standalone word elsewhere) or the network-status query.
+        if (n.contains("panel") || n.contains("gosterge") || n.contains("genel bakis") ||
+            n.contains("gunluk ozet") || n.contains("durum panosu") ||
+            (n.contains("gunum") && (n.contains("bak") || n.contains("goster") ||
+                n.contains("nasil") || n.contains("ozet")))
+        ) {
+            return OfflineCommand.OpenDashboard
+        }
+
         // --- Proactive suggestions (4.0 §7) ---
         if (n.contains("oneri") || n.contains("ne onerir") || n.contains("bugun ne var") ||
             n.contains("ne yapmali") || n.contains("bana yardimci ol")

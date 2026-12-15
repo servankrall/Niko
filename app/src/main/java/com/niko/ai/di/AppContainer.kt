@@ -15,6 +15,7 @@ import com.niko.ai.domain.repository.MemoryRepository
 import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
+import com.niko.ai.intelligence.dashboard.DashboardUseCase
 import com.niko.ai.intelligence.memory.ConversationSummaryUseCase
 import com.niko.ai.intelligence.proactive.ProactiveUseCase
 import com.niko.ai.intelligence.ConversationEngine
@@ -138,6 +139,19 @@ class AppContainer(context: Context) {
 
     val proactiveUseCase: ProactiveUseCase by lazy {
         ProactiveUseCase(projectRepository, reminderRepository)
+    }
+
+    // --- Smart Daily Dashboard (5.0 §8 & §11): daily snapshot + honest availability indicator ---
+    val dashboardUseCase: DashboardUseCase by lazy {
+        DashboardUseCase(
+            settingsRepository = settingsRepository,
+            secureStore = secureStore,
+            connectivity = connectivityObserver,
+            reminderRepository = reminderRepository,
+            projectRepository = projectRepository,
+            memoryRepository = memoryRepository,
+            proactiveUseCase = proactiveUseCase,
+        )
     }
 
     // --- Smart Research Mode (4.0 §6): real web search via the backend; sources never faked ---

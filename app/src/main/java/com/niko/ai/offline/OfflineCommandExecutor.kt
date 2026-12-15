@@ -106,6 +106,13 @@ class OfflineCommandExecutor(
                 navTarget = "suggestions",
             )
 
+        OfflineCommand.OpenDashboard ->
+            CommandResult(
+                "Panelini açıyorum: bugünkü hatırlatıcıların, aktif projelerin ve internetsiz " +
+                    "çalışan özelliklerim burada.",
+                navTarget = "dashboard",
+            )
+
         is OfflineCommand.OpenResearch -> {
             val q = command.query?.trim().orEmpty()
             val target = if (q.isBlank()) "research" else "research?q=${Uri.encode(q)}"

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TipsAndUpdates
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,6 +70,7 @@ fun AssistantScreen(
     onOpenProjects: () -> Unit,
     onOpenVision: () -> Unit,
     onOpenSuggestions: () -> Unit,
+    onOpenDashboard: () -> Unit,
     onOpenResearch: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -97,6 +99,7 @@ fun AssistantScreen(
             onOpenProjects = onOpenProjects,
             onOpenVision = onOpenVision,
             onOpenSuggestions = onOpenSuggestions,
+            onOpenDashboard = onOpenDashboard,
             onOpenResearch = onOpenResearch,
             onOpenReminders = onOpenReminders,
             onOpenSettings = onOpenSettings,
@@ -190,6 +193,7 @@ private fun TopBar(
     onOpenProjects: () -> Unit,
     onOpenVision: () -> Unit,
     onOpenSuggestions: () -> Unit,
+    onOpenDashboard: () -> Unit,
     onOpenResearch: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -214,6 +218,11 @@ private fun TopBar(
                 Icon(Icons.Rounded.MoreVert, contentDescription = "Menü", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Panelim") },
+                    leadingIcon = { Icon(Icons.Rounded.Today, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenDashboard() },
+                )
                 DropdownMenuItem(
                     text = { Text("Öneriler") },
                     leadingIcon = { Icon(Icons.Rounded.TipsAndUpdates, contentDescription = null) },

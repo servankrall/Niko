@@ -33,6 +33,8 @@ sealed interface OfflineCommand {
     data object OpenVision : OfflineCommand
     /** "önerilerin ne" / "bugün ne var" — open proactive suggestions from stored data (4.0 §7). */
     data object OpenSuggestions : OfflineCommand
+    /** "panelim" / "günlük özet" / "genel bakış" — open the Smart Daily Dashboard (5.0 §8 & §11). */
+    data object OpenDashboard : OfflineCommand
     /** "araştır" / "internette ara" — open Smart Research Mode; [query] is what the user asked (4.0 §6). */
     data class OpenResearch(val query: String? = null) : OfflineCommand
     /** "oyunuma devam edelim" / "X projesine devam et" — recall a project and its progress. */

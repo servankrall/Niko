@@ -145,6 +145,24 @@ capability.
 - **Provider contracts.** Tavily and Brave are integrated against their documented
   REST APIs; other providers would need a small addition to the backend.
 
+## Daily dashboard & availability indicator (5.0 §8 & §11)
+
+- **Pure logic tested; screen not verified on a device.** `AvailabilityEvaluator` and
+  `DashboardBuilder` are covered by unit tests (greeting, summary, keyless counting,
+  honest AI status). The "Panelim" screen itself has not yet been run on hardware.
+- **Built only from stored data — invents nothing.** The greeting, today's reminders,
+  active projects, suggestions and note count all come from what is actually stored.
+  Empty data yields an honest "nothing planned" rather than filler.
+- **The availability indicator is deliberately conservative.** On-device features are
+  reported ready (they need no key and no internet). An AI-backed feature is reported
+  ready **only** when a provider is configured (an OpenAI-compatible provider must also
+  have a stored key), offline-only mode is off, **and** the device is online — otherwise
+  it is shown as *needs setup*, *off*, or *needs internet*. It never over-claims.
+- **Availability is a point-in-time snapshot.** It reflects the state when the panel was
+  opened/refreshed; it does not live-update as connectivity changes while open.
+- **Note count is capped.** The "kayıt" total is counted up to a high cap (1000) for
+  performance; beyond that it is a floor, not an exact figure.
+
 ## AI features
 
 - **No provider is bundled.** You must configure an AI provider or the backend

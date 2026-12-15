@@ -126,6 +126,27 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun panelOpensDashboard() {
+        assertTrue(parser.parse("Niko, panelimi aç") is OfflineCommand.OpenDashboard)
+    }
+
+    @Test
+    fun overviewPhrasesOpenDashboard() {
+        assertTrue(parser.parse("genel bakış göster") is OfflineCommand.OpenDashboard)
+        assertTrue(parser.parse("günlük özet") is OfflineCommand.OpenDashboard)
+        assertTrue(parser.parse("gösterge paneli") is OfflineCommand.OpenDashboard)
+        assertTrue(parser.parse("durum panosu") is OfflineCommand.OpenDashboard)
+    }
+
+    @Test
+    fun dashboardDoesNotStealSuggestionsOrDateQueries() {
+        // The dashboard triggers must not swallow the existing suggestion / date / smalltalk phrases.
+        assertTrue(parser.parse("bugün bana ne önerirsin?") is OfflineCommand.OpenSuggestions)
+        assertTrue(parser.parse("bugün günlerden ne?") is OfflineCommand.DateQuery)
+        assertNull(parser.parse("merhaba, bugün nasılsın?"))
+    }
+
+    @Test
     fun researchVerbOpensResearchAndStripsCommandWords() {
         val cmd = parser.parse("İstanbul'un nüfusunu araştır")
         assertTrue(cmd is OfflineCommand.OpenResearch)

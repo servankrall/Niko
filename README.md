@@ -50,6 +50,12 @@ connects to a real Android system or clearly tells the user it is unavailable:
   grounded strictly on those sources and labelled as such. Niko **never fabricates
   sources or results** — when research isn't configured or you're offline it says so
   and offers a one-tap browser search instead.
+- **Daily dashboard + honest availability indicator** (new): a "Panelim" screen gives
+  a greeting and a one-line summary built **only** from stored data (today's
+  reminders, active projects, a couple of proactive suggestions), plus a truthful
+  "what works right now" panel. The panel highlights the features that run **with no
+  API key and no internet** and marks each AI-backed feature honestly as *needs setup*,
+  *needs internet*, or *off* — it never claims something works when it doesn't.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 
