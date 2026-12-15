@@ -105,6 +105,21 @@ class OfflineCommandParser {
             return OfflineCommand.OpenDashboard
         }
 
+        // --- Smart Personal Knowledge search (5.0 §5) ---
+        // Search the on-device memory. Trigger on memory words ("hafızamda …"), "ne biliyorsun"
+        // style questions, or "X hakkında bilgi". Placed before research so "hafızamda X ara" is a
+        // memory search, not a web search (research needs "internette/internetten" anyway).
+        val knowledgePhrase = n.contains("hafiza") ||
+            n.contains("ne biliyor") || n.contains("neler biliyor") ||
+            n.contains("bildiklerin") || n.contains("bildigin ne") ||
+            n.contains("hakkinda ne") || n.contains("hakkinda bilgi") ||
+            n.contains("konusunda ne biliyor")
+        val notesSearch = (n.contains("notlarimda") || n.contains("notlarinda")) &&
+            (n.contains("ara") || n.contains("bul"))
+        if (knowledgePhrase || notesSearch) {
+            return OfflineCommand.SearchKnowledge(knowledgeQuery(raw))
+        }
+
         // --- Proactive suggestions (4.0 §7) ---
         if (n.contains("oneri") || n.contains("ne onerir") || n.contains("bugun ne var") ||
             n.contains("ne yapmali") || n.contains("bana yardimci ol")
@@ -290,6 +305,29 @@ class OfflineCommandParser {
             "niko", "lutfen", "bana", "arastir", "arastirma", "arastirabilir", "arastirir",
             "internette", "internetten", "internet", "webde", "web", "de", "da",
             "ara", "arar", "bul", "bulur", "kaynak", "kaynaklar", "goster",
+        )
+        val kept = raw.split(Regex("\\s+")).filter { word ->
+            val norm = word.normalizeTr().trim('?', '!', '.', ',', ':', ';')
+            norm.isNotBlank() && norm !in drop
+        }
+        val query = kept.joinToString(" ").trim(' ', ',', '.', ':', '-', '?', '!')
+        return query.ifBlank { null }
+    }
+
+    /**
+     * Extracts the topic from a knowledge-search utterance by dropping the command words
+     * ("hafızamda", "ara", "ne biliyorsun", "hakkında", …) while keeping the subject. Returns null
+     * when only command words remain, so the screen opens unfiltered (showing everything stored).
+     */
+    private fun knowledgeQuery(raw: String): String? {
+        val drop = setOf(
+            "niko", "lutfen", "bana", "sen",
+            "hafiza", "hafizam", "hafizan", "hafizada", "hafizamda", "hafizanda", "hafizanda",
+            "notlarim", "notlarin", "notlarimda", "notlarinda", "notlar", "notum",
+            "ara", "arar", "bul", "bulur", "goster",
+            "ne", "neler", "biliyor", "biliyorsun", "biliyorsan", "bildiklerin", "bildigin",
+            "hakkinda", "konusunda", "ile", "ilgili", "bilgi", "bilgin", "bilgim",
+            "var", "mi", "mu", "musun", "misin", "soyle", "soyler", "hatirliyor",
         )
         val kept = raw.split(Regex("\\s+")).filter { word ->
             val norm = word.normalizeTr().trim('?', '!', '.', ',', ':', ';')

@@ -147,6 +147,43 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun memoryWordOpensKnowledgeSearchWithTopic() {
+        val cmd = parser.parse("hafızamda matematik formüllerini ara")
+        assertTrue(cmd is OfflineCommand.SearchKnowledge)
+        val q = (cmd as OfflineCommand.SearchKnowledge).query
+        assertTrue(q != null && q.contains("matematik"))
+    }
+
+    @Test
+    fun whatDoYouKnowAboutOpensKnowledgeSearch() {
+        val cmd = parser.parse("kuantum fiziği hakkında ne biliyorsun?")
+        assertTrue(cmd is OfflineCommand.SearchKnowledge)
+        val q = (cmd as OfflineCommand.SearchKnowledge).query
+        assertTrue(q != null && q.contains("kuantum"))
+    }
+
+    @Test
+    fun bareWhatDoYouKnowHasNullQuery() {
+        val cmd = parser.parse("Niko, ne biliyorsun?")
+        assertTrue(cmd is OfflineCommand.SearchKnowledge)
+        assertNull((cmd as OfflineCommand.SearchKnowledge).query)
+    }
+
+    @Test
+    fun notesSearchOpensKnowledgeSearch() {
+        val cmd = parser.parse("notlarımda tatil planını ara")
+        assertTrue(cmd is OfflineCommand.SearchKnowledge)
+        val q = (cmd as OfflineCommand.SearchKnowledge).query
+        assertTrue(q != null && q.contains("tatil"))
+    }
+
+    @Test
+    fun internetSearchStaysResearchNotKnowledge() {
+        // "internette … araştır" must remain web research, not a memory search.
+        assertTrue(parser.parse("internette kuantum fiziğini araştır") is OfflineCommand.OpenResearch)
+    }
+
+    @Test
     fun researchVerbOpensResearchAndStripsCommandWords() {
         val cmd = parser.parse("İstanbul'un nüfusunu araştır")
         assertTrue(cmd is OfflineCommand.OpenResearch)

@@ -145,6 +145,22 @@ capability.
 - **Provider contracts.** Tavily and Brave are integrated against their documented
   REST APIs; other providers would need a small addition to the backend.
 
+## Smart personal knowledge search (5.0 §5)
+
+- **Keyword + relevance, not embeddings.** Search ranks stored memories by query-term
+  overlap plus importance, recency and category (the already-tested `MemoryRanker`). It
+  is fully on-device and offline — there is **no semantic embedding model**, so a query
+  that shares no words with a memory (pure synonym/paraphrase) may not match. This is a
+  deliberate trade-off for a keyless, offline, private knowledge base.
+- **Only stored data is ever returned.** The voice answer ("hafızamda bunları buldum…")
+  and the screen list come straight from saved memories; when nothing matches, Niko says
+  so and offers to save a note — it never fabricates a fact.
+- **Ranking matches over a recent window.** The voice command ranks over the most recent
+  memories (up to 200, same as AI grounding); the screen ranks over everything currently
+  loaded. Extremely large histories are windowed for performance.
+- **Screen search not yet verified on a device.** The ranking logic is unit-tested; the
+  search box and the "hafızamda ara" voice flow have not been run on hardware.
+
 ## Daily dashboard & availability indicator (5.0 §8 & §11)
 
 - **Pure logic tested; screen not verified on a device.** `AvailabilityEvaluator` and

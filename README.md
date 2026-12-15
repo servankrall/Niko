@@ -56,6 +56,11 @@ connects to a real Android system or clearly tells the user it is unavailable:
   "what works right now" panel. The panel highlights the features that run **with no
   API key and no internet** and marks each AI-backed feature honestly as *needs setup*,
   *needs internet*, or *off* — it never claims something works when it doesn't.
+- **Searchable personal knowledge** (new): the "Hafıza" screen now has a search box
+  that ranks stored memories by keyword relevance (importance + recency + category),
+  fully **on-device, offline, with no API key**. You can also just ask — "hafızamda X
+  ara" or "X hakkında ne biliyorsun" — and Niko answers **only** from what is actually
+  stored, saying plainly when it has nothing rather than inventing an answer.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 

@@ -113,6 +113,35 @@ class OfflineCommandExecutor(
                 navTarget = "dashboard",
             )
 
+        is OfflineCommand.SearchKnowledge -> {
+            val q = command.query?.trim().orEmpty()
+            val results = if (q.isBlank()) {
+                memoryRepository.recent(limit = 8)
+            } else {
+                memoryRepository.findRelevant(q, limit = 8)
+            }
+            val navTarget = if (q.isBlank()) "memory" else "memory?q=${Uri.encode(q)}"
+            val text = if (results.isEmpty()) {
+                if (q.isBlank()) {
+                    "Hafızamda henüz kayıtlı bir bilgi yok. \"Not al: ...\" diyerek ekleyebilirsin."
+                } else {
+                    "\"$q\" hakkında hafızamda kayıtlı bir bilgi bulamadım. İstersen \"Not al: ...\" " +
+                        "diyerek ekleyebilirim."
+                }
+            } else {
+                val header = if (q.isBlank()) {
+                    "Hafızamdaki önemli kayıtlar:"
+                } else {
+                    "\"$q\" hakkında hafızamda bunları buldum:"
+                }
+                val lines = results.take(5).joinToString("\n") { mem ->
+                    "• ${mem.title.ifBlank { mem.content.take(60) }}"
+                }
+                "$header\n$lines"
+            }
+            CommandResult(text, navTarget = navTarget)
+        }
+
         is OfflineCommand.OpenResearch -> {
             val q = command.query?.trim().orEmpty()
             val target = if (q.isBlank()) "research" else "research?q=${Uri.encode(q)}"

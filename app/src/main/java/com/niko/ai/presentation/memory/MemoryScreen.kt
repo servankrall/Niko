@@ -15,8 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -63,6 +65,8 @@ fun MemoryCategory.labelTr(): String = when (this) {
 @Composable
 fun MemoryScreen(vm: MemoryViewModel, onBack: () -> Unit) {
     val memories by vm.memories.collectAsStateWithLifecycle()
+    val results by vm.results.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Memory?>(null) }
     var showDialog by remember { mutableStateOf(false) }
 
@@ -78,9 +82,30 @@ fun MemoryScreen(vm: MemoryViewModel, onBack: () -> Unit) {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            if (memories.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            // Search box — keyword + relevance over stored memories (on-device, offline, keyless).
+            OutlinedTextField(
+                value = query,
+                onValueChange = vm::setQuery,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotBlank()) {
+                        IconButton(onClick = { vm.setQuery("") }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Temizle")
+                        }
+                    }
+                },
+                placeholder = { Text("Hafızanda ara…") },
+                label = { Text("Ara") },
+            )
+
+            when {
+                memories.isEmpty() -> Box(
+                    Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         "Niko henüz senin hakkında bir şey saklamadı. Buradan ekleyebilir ya da " +
                             "\"Not al: ...\" diyebilirsin.",
@@ -88,12 +113,23 @@ fun MemoryScreen(vm: MemoryViewModel, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
-                LazyColumn(
+
+                results.isEmpty() -> Box(
+                    Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "\"$query\" için hafızanda eşleşen bir kayıt yok.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                else -> LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(memories, key = { it.id }) { mem ->
+                    items(results, key = { it.id }) { mem ->
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { editing = mem; showDialog = true },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

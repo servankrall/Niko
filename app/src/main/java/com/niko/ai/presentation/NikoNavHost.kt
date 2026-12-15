@@ -38,6 +38,7 @@ object Routes {
     const val ASSISTANT = "assistant"
     const val HISTORY = "history"
     const val MEMORY = "memory"
+    const val MEMORY_ROUTE = "memory?q={q}"
     const val REMINDERS = "reminders"
     const val SETTINGS = "settings"
     const val PROJECTS = "projects"
@@ -65,7 +66,8 @@ fun NikoNavHost(container: AppContainer) {
             LaunchedEffect(Unit) {
                 vm.navEvents.collect { target ->
                     when {
-                        target == "memory" -> navController.navigate(Routes.MEMORY)
+                        target == "memory" || target.startsWith("memory?") ->
+                            navController.navigate(target)
                         target == "reminders" -> navController.navigate(Routes.REMINDERS)
                         target == "history" -> navController.navigate(Routes.HISTORY)
                         target == "settings" -> navController.navigate(Routes.SETTINGS)
@@ -106,8 +108,18 @@ fun NikoNavHost(container: AppContainer) {
             HistoryScreen(vm = vm, onBack = { navController.popBackStack() })
         }
 
-        composable(Routes.MEMORY) {
-            val vm = nikoViewModel { MemoryViewModel(container) }
+        composable(
+            Routes.MEMORY_ROUTE,
+            arguments = listOf(
+                navArgument("q") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            val initialQuery = backStackEntry.arguments?.getString("q")
+            val vm = nikoViewModel { MemoryViewModel(container, initialQuery) }
             MemoryScreen(vm = vm, onBack = { navController.popBackStack() })
         }
 

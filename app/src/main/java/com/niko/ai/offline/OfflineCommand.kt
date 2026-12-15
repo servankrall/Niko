@@ -35,6 +35,12 @@ sealed interface OfflineCommand {
     data object OpenSuggestions : OfflineCommand
     /** "panelim" / "günlük özet" / "genel bakış" — open the Smart Daily Dashboard (5.0 §8 & §11). */
     data object OpenDashboard : OfflineCommand
+    /**
+     * "hafızamda X ara" / "X hakkında ne biliyorsun" — search the on-device knowledge base (5.0 §5).
+     * [query] is the topic; null means "show what you have" (top by importance). Returns only
+     * stored data, never invented.
+     */
+    data class SearchKnowledge(val query: String? = null) : OfflineCommand
     /** "araştır" / "internette ara" — open Smart Research Mode; [query] is what the user asked (4.0 §6). */
     data class OpenResearch(val query: String? = null) : OfflineCommand
     /** "oyunuma devam edelim" / "X projesine devam et" — recall a project and its progress. */
