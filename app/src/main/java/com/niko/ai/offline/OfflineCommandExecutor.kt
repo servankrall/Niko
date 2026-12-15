@@ -13,6 +13,7 @@ import com.niko.ai.domain.repository.MemoryRepository
 import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
+import com.niko.ai.intelligence.PersonaProfile
 import com.niko.ai.tools.AndroidTools
 import com.niko.ai.tools.ToolRegistry
 import com.niko.ai.background.ReminderScheduler
@@ -64,7 +65,10 @@ class OfflineCommandExecutor(
                 val id = reminderRepository.add(reminder)
                 reminderScheduler.schedule(reminder.copy(id = id))
                 CommandResult(
-                    "Tamam, \"${command.title}\" için ${command.whenLabel} hatırlatıcı kurdum.",
+                    PersonaProfile.confirm(
+                        settings.personality,
+                        "\"${command.title}\" için ${command.whenLabel} hatırlatıcı kurdum.",
+                    ),
                     navTarget = "reminders",
                 )
             }
@@ -270,7 +274,10 @@ class OfflineCommandExecutor(
                     ),
                 )
             }
-            CommandResult("Tamam, ${command.label}.")
+            // Acknowledge in the personality the user just selected (if any), so the tone of the
+            // confirmation already reflects the change.
+            val ackPersonality = command.personality ?: settings.personality
+            CommandResult(PersonaProfile.confirm(ackPersonality, "${command.label}."))
         }
     }
 

@@ -3,8 +3,6 @@ package com.niko.ai.intelligence
 import com.niko.ai.core.TURKISH
 import com.niko.ai.domain.model.Memory
 import com.niko.ai.domain.model.NikoSettings
-import com.niko.ai.domain.model.Personality
-import com.niko.ai.domain.model.ResponseLength
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -23,17 +21,10 @@ object NikoPersona {
         val name = settings.assistantName.ifBlank { "Niko" }
         val now = SimpleDateFormat("d MMMM yyyy, EEEE HH:mm", TURKISH).format(Date())
 
-        val toneLine = when (settings.personality) {
-            Personality.WITTY -> "Zeki ve esprilisin; yeri geldiğinde sıcak bir mizahın var ama asıl işin yardımcı olmak."
-            Personality.PROFESSIONAL -> "Net, ölçülü ve profesyonelsin; gereksiz lafı sevmezsin."
-            Personality.WARM -> "Sıcak, sabırlı ve cesaret verici bir tonun var."
-        }
-
-        val lengthLine = when (settings.responseLength) {
-            ResponseLength.SHORT -> "Yanıtların kısa ve öz olsun; birkaç cümleyi geçme."
-            ResponseLength.MEDIUM -> "Yanıtların dengeli uzunlukta olsun; gereksiz uzatma."
-            ResponseLength.LONG -> "Gerektiğinde ayrıntılı açıklayabilirsin ama lafı dolandırma."
-        }
+        // Tone and length come from the shared PersonaProfile (5.0 §12) so the online prompt and the
+        // offline responses speak with one consistent voice.
+        val toneLine = PersonaProfile.toneLine(settings.personality)
+        val lengthLine = PersonaProfile.lengthGuidance(settings.responseLength)
 
         val userLine = if (settings.userName.isNotBlank()) {
             "Kullanıcının adı ${settings.userName}. Uygun olduğunda ona adıyla hitap et."

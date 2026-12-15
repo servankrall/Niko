@@ -145,6 +145,20 @@ capability.
 - **Provider contracts.** Tavily and Brave are integrated against their documented
   REST APIs; other providers would need a small addition to the backend.
 
+## Personality engine (5.0 §12)
+
+- **One source of truth, now tested.** `PersonaProfile` holds Niko's tone and length voice;
+  `NikoPersona` (the online system prompt) delegates to it, and the offline executor uses it
+  for success confirmations — so the online and offline voices match. Both are unit-tested.
+- **Offline styling is deliberately light.** Personality shapes the *acknowledgement* word on
+  offline success confirmations (e.g. "Tamamdır / Tamam / Memnuniyetle"); it does **not** rewrite
+  factual content, lists, or error messages, and it is deterministic — no random flair, nothing
+  that could change meaning.
+- **Online tone depends on the model.** How strongly the witty/professional/warm tone comes
+  through in AI chat is ultimately up to the configured provider's model; Niko sets the
+  instruction, the model honours it to varying degrees.
+- **Original persona.** Niko does not imitate any copyrighted character or a real person's voice.
+
 ## Smart personal knowledge search (5.0 §5)
 
 - **Keyword + relevance, not embeddings.** Search ranks stored memories by query-term

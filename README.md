@@ -61,6 +61,11 @@ connects to a real Android system or clearly tells the user it is unavailable:
   fully **on-device, offline, with no API key**. You can also just ask — "hafızamda X
   ara" or "X hakkında ne biliyorsun" — and Niko answers **only** from what is actually
   stored, saying plainly when it has nothing rather than inventing an answer.
+- **One consistent personality** (new): Niko's tone (witty / professional / warm) and
+  answer length, chosen in Settings, now flow from a single personality engine that
+  shapes **both** the online AI prompt **and** the offline replies — so Niko sounds like
+  the same assistant whether or not there's internet. Niko is an **original** persona,
+  not a copy of any copyrighted character or real person's voice.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 
