@@ -66,6 +66,16 @@ connects to a real Android system or clearly tells the user it is unavailable:
   shapes **both** the online AI prompt **and** the offline replies — so Niko sounds like
   the same assistant whether or not there's internet. Niko is an **original** persona,
   not a copy of any copyrighted character or real person's voice.
+- **Autonomous task agent** (new): the "Ajan" screen turns a plain-language goal into
+  a **step-by-step plan** and runs it. Safety is the core of the design: the online AI
+  only ever *proposes* steps, and it can only choose from a **fixed allowlist of
+  14 built-in tools** (read battery, calculate, open an app, set a reminder, …). A
+  dedicated validator **rejects anything not on the list** — the AI can never invent a
+  tool, and **no AI-generated shell command can ever run on the device**. You see the
+  whole plan first; **sensitive steps are flagged** and **nothing runs until you approve
+  it**. Execution **stops on the first failure**, and each step shows its **real** result
+  from Android — never a faked success. Building a plan needs an online AI provider; when
+  none is configured Niko says so plainly instead of pretending.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 

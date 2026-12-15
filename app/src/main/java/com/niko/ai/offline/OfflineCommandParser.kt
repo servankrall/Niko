@@ -105,6 +105,15 @@ class OfflineCommandParser {
             return OfflineCommand.OpenDashboard
         }
 
+        // --- Autonomous Agent (5.0 §1 & §4) ---
+        // Specific multi-word intents only, so ordinary "yap" and "ajanda" (calendar) don't misfire.
+        if (n.contains("gorev yap") || n.contains("gorevi yap") || n.contains("gorev planla") ||
+            n.contains("adim adim yap") || n.contains("benim icin yap") || n.contains("benim yerime yap") ||
+            n.contains("sirayla yap") || n.contains("otomatik yap") || n.contains("planla ve yap")
+        ) {
+            return OfflineCommand.OpenAgent(agentGoal(raw))
+        }
+
         // --- Smart Personal Knowledge search (5.0 §5) ---
         // Search the on-device memory. Trigger on memory words ("hafızamda …"), "ne biliyorsun"
         // style questions, or "X hakkında bilgi". Placed before research so "hafızamda X ara" is a
@@ -335,6 +344,25 @@ class OfflineCommandParser {
         }
         val query = kept.joinToString(" ").trim(' ', ',', '.', ':', '-', '?', '!')
         return query.ifBlank { null }
+    }
+
+    /**
+     * Extracts the task/goal from an agent utterance. Prefers an explicit "...: goal" form; else
+     * drops the command words ("görev yap", "adım adım", …) and keeps the rest. Null when nothing
+     * substantial remains, so the agent screen opens empty for the user to type the goal.
+     */
+    private fun agentGoal(raw: String): String? {
+        raw.substringAfter(':', "").trim().let { if (it.isNotBlank()) return it.take(200) }
+        val drop = setOf(
+            "niko", "lutfen", "bana", "benim", "icin", "yerime", "gorev", "gorevi", "gorevimi",
+            "yap", "planla", "ve", "adim", "sirayla", "otomatik",
+        )
+        val kept = raw.split(Regex("\\s+")).filter { word ->
+            val norm = word.normalizeTr().trim('?', '!', '.', ',', ':', ';')
+            norm.isNotBlank() && norm !in drop
+        }
+        val goal = kept.joinToString(" ").trim(' ', ',', '.', ':', '-', '?', '!')
+        return goal.ifBlank { null }
     }
 
     private fun titleFromReminder(raw: String): String {

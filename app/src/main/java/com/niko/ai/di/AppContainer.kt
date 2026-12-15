@@ -15,6 +15,7 @@ import com.niko.ai.domain.repository.MemoryRepository
 import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
+import com.niko.ai.intelligence.agent.AgentUseCase
 import com.niko.ai.intelligence.dashboard.DashboardUseCase
 import com.niko.ai.intelligence.memory.ConversationSummaryUseCase
 import com.niko.ai.intelligence.proactive.ProactiveUseCase
@@ -139,6 +140,16 @@ class AppContainer(context: Context) {
 
     val proactiveUseCase: ProactiveUseCase by lazy {
         ProactiveUseCase(projectRepository, reminderRepository)
+    }
+
+    // --- Autonomous Agent (5.0 §1 & §4): AI proposes an allowlisted plan, user approves, we run it ---
+    val agentUseCase: AgentUseCase by lazy {
+        AgentUseCase(
+            settingsRepository = settingsRepository,
+            providerFactory = providerFactory,
+            connectivity = connectivityObserver,
+            executor = offlineExecutor,
+        )
     }
 
     // --- Smart Daily Dashboard (5.0 §8 & §11): daily snapshot + honest availability indicator ---

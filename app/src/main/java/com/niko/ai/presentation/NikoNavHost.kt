@@ -12,6 +12,8 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.niko.ai.di.AppContainer
+import com.niko.ai.presentation.agent.AgentScreen
+import com.niko.ai.presentation.agent.AgentViewModel
 import com.niko.ai.presentation.assistant.AssistantScreen
 import com.niko.ai.presentation.assistant.AssistantViewModel
 import com.niko.ai.presentation.dashboard.DashboardScreen
@@ -46,6 +48,8 @@ object Routes {
     const val VISION = "vision"
     const val SUGGESTIONS = "suggestions"
     const val DASHBOARD = "dashboard"
+    const val AGENT = "agent"
+    const val AGENT_ROUTE = "agent?goal={goal}"
     const val RESEARCH = "research?q={q}"
 }
 
@@ -75,6 +79,8 @@ fun NikoNavHost(container: AppContainer) {
                         target == "vision" -> navController.navigate(Routes.VISION)
                         target == "suggestions" -> navController.navigate(Routes.SUGGESTIONS)
                         target == "dashboard" -> navController.navigate(Routes.DASHBOARD)
+                        target == "agent" || target.startsWith("agent?") ->
+                            navController.navigate(target)
                         target == "research" || target.startsWith("research?") ->
                             navController.navigate(target)
                         target.startsWith("project/") -> navController.navigate(target)
@@ -90,6 +96,7 @@ fun NikoNavHost(container: AppContainer) {
                 onOpenVision = { navController.navigate(Routes.VISION) },
                 onOpenSuggestions = { navController.navigate(Routes.SUGGESTIONS) },
                 onOpenDashboard = { navController.navigate(Routes.DASHBOARD) },
+                onOpenAgent = { navController.navigate(Routes.AGENT) },
                 onOpenResearch = { navController.navigate("research") },
                 onOpenReminders = { navController.navigate(Routes.REMINDERS) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -164,6 +171,21 @@ fun NikoNavHost(container: AppContainer) {
                 onOpenProject = { id -> navController.navigate("project/$id") },
                 onOpenReminders = { navController.navigate(Routes.REMINDERS) },
             )
+        }
+
+        composable(
+            Routes.AGENT_ROUTE,
+            arguments = listOf(
+                navArgument("goal") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            val initialGoal = backStackEntry.arguments?.getString("goal")
+            val vm = nikoViewModel { AgentViewModel(container, initialGoal) }
+            AgentScreen(vm = vm, onBack = { navController.popBackStack() })
         }
 
         composable(Routes.DASHBOARD) {

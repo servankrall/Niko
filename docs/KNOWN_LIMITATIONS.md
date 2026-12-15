@@ -193,6 +193,30 @@ capability.
 - **Note count is capped.** The "kayıt" total is counted up to a high cap (1000) for
   performance; beyond that it is a floor, not an exact figure.
 
+## Autonomous task agent (5.0 §1 & §4)
+
+- **Safety core is pure and unit-tested; screen not verified on a device.** The tool
+  catalog, plan parser, validator, prompt builder and plan runner are all plain Kotlin
+  covered by unit tests (allowlist enforcement, argument typing, sensitive-step gating,
+  stop-on-failure). The "Ajan" screen itself has not yet been run on hardware.
+- **The AI only proposes; it cannot act on its own.** Planning asks an online provider
+  for a JSON plan, then the validator **rejects any tool not in the 14-tool allowlist**,
+  strips unknown arguments, type-checks each argument, and caps the plan length. An
+  unknown tool or a would-be shell command (`run_shell`, `rm -rf …`) is discarded, not
+  run. **No AI-generated shell command can execute on the device** — by construction.
+- **Nothing runs without your approval.** The full plan is shown first with sensitive
+  steps flagged; steps run only after you approve. Execution **stops at the first
+  failure** and marks the rest skipped. Each step reports its **real** outcome from the
+  existing offline executor — successes are never faked.
+- **Planning requires an online AI provider.** Building a plan is the one online part; if
+  no provider is configured, or offline-only mode is on, or the device is offline, the
+  agent says so plainly and builds no plan. (The individual tools it runs are themselves
+  on-device and keyless; only the planning step needs the provider.)
+- **Scope is intentionally small.** The agent orchestrates existing built-in capabilities
+  in sequence. It does not browse the web, control other apps' internals, or perform
+  multi-turn branching logic; it is a safe, legible task runner, not a general computer-use
+  agent.
+
 ## AI features
 
 - **No provider is bundled.** You must configure an AI provider or the backend

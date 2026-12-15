@@ -117,6 +117,18 @@ class OfflineCommandExecutor(
                 navTarget = "dashboard",
             )
 
+        is OfflineCommand.OpenAgent -> {
+            val goal = command.goal?.trim().orEmpty()
+            val target = if (goal.isBlank()) "agent" else "agent?goal=${Uri.encode(goal)}"
+            val text = if (goal.isBlank()) {
+                "Ajan modunu açıyorum. Ne yapmamı istediğini yaz; önce bir plan önereceğim, sen " +
+                    "onaylayınca adımları çalıştırırım."
+            } else {
+                "\"$goal\" için bir plan hazırlayıp onayına sunacağım."
+            }
+            CommandResult(text, navTarget = target)
+        }
+
         is OfflineCommand.SearchKnowledge -> {
             val q = command.query?.trim().orEmpty()
             val results = if (q.isBlank()) {

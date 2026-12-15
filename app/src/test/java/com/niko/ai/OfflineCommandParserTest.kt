@@ -219,6 +219,29 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun taskPhraseOpensAgentWithGoal() {
+        val cmd = parser.parse("görev yap: pili söyle ve feneri aç")
+        assertTrue(cmd is OfflineCommand.OpenAgent)
+        val goal = (cmd as OfflineCommand.OpenAgent).goal
+        assertTrue(goal != null && goal.contains("pili"))
+    }
+
+    @Test
+    fun agentPhraseWithoutColonStripsCommandWords() {
+        val cmd = parser.parse("sırayla yap pili söyle")
+        assertTrue(cmd is OfflineCommand.OpenAgent)
+        val goal = (cmd as OfflineCommand.OpenAgent).goal
+        // "sırayla" and "yap" are command words; only the real task survives.
+        assertEquals("pili söyle", goal)
+    }
+
+    @Test
+    fun calendarIsNotAgent() {
+        // "ajandamı aç" (open my calendar) must not be swallowed by the agent rule.
+        assertTrue(parser.parse("ajandamı aç") !is OfflineCommand.OpenAgent)
+    }
+
+    @Test
     fun openCameraStillOpensApp() {
         val cmd = parser.parse("kamerayı aç")
         assertTrue(cmd is OfflineCommand.OpenExternalApp)

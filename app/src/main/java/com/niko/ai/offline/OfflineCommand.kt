@@ -41,6 +41,11 @@ sealed interface OfflineCommand {
      * stored data, never invented.
      */
     data class SearchKnowledge(val query: String? = null) : OfflineCommand
+    /**
+     * "görev yap: ..." / "adım adım ..." — open the autonomous Agent (5.0 §1 & §4). [goal] is the
+     * task to plan. The agent only ever PROPOSES an allowlisted plan the user must approve.
+     */
+    data class OpenAgent(val goal: String? = null) : OfflineCommand
     /** "araştır" / "internette ara" — open Smart Research Mode; [query] is what the user asked (4.0 §6). */
     data class OpenResearch(val query: String? = null) : OfflineCommand
     /** "oyunuma devam edelim" / "X projesine devam et" — recall a project and its progress. */
