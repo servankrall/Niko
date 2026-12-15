@@ -68,4 +68,18 @@ class NikoPersonaTest {
         assertTrue(withProject.contains("Oyun motoru projesi"))
         assertTrue(withProject.contains("uydurma"))
     }
+
+    @Test
+    fun includesSituationalContextOnlyWhenProvided() {
+        val without = NikoPersona.buildSystemPrompt(settings(), emptyList())
+        assertFalse(without.contains("Mevcut durum"))
+
+        val with = NikoPersona.buildSystemPrompt(
+            settings(),
+            emptyList(),
+            situationalContext = "\n\nMevcut durum (yalnızca bu gerçek bilgileri kullan, uydurma):\n- Vakit: akşam\n",
+        )
+        assertTrue(with.contains("Mevcut durum"))
+        assertTrue(with.contains("Vakit: akşam"))
+    }
 }

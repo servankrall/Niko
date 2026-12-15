@@ -66,6 +66,13 @@ connects to a real Android system or clearly tells the user it is unavailable:
   shapes **both** the online AI prompt **and** the offline replies — so Niko sounds like
   the same assistant whether or not there's internet. Niko is an **original** persona,
   not a copy of any copyrighted character or real person's voice.
+- **Context awareness** (new): when you chat with the online AI, Niko now grounds it with
+  an **honest situational snapshot** built **only** from real state — the time of day,
+  whether you're online, whether offline-only mode is on, and which project you're actively
+  working on. The connection line is deliberately conservative: Niko tells the AI plainly
+  when it's **offline** or in **offline-only mode** so it never promises to "look something
+  up" it can't. Every answer is still tagged with **where it came from** (ÇEVRİMDIŞI / YAPAY
+  ZEKÂ / CİHAZ / BİLGİ), so you always see the source.
 - **Autonomous task agent** (new): the "Ajan" screen turns a plain-language goal into
   a **step-by-step plan** and runs it. Safety is the core of the design: the online AI
   only ever *proposes* steps, and it can only choose from a **fixed allowlist of

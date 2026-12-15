@@ -193,6 +193,26 @@ capability.
 - **Note count is capped.** The "kayıt" total is counted up to a high cap (1000) for
   performance; beyond that it is a floor, not an exact figure.
 
+## Context awareness (5.0 §2)
+
+- **Pure logic tested; prompt wiring not verified on a device.** `ContextPromptBuilder` and
+  `TimeOfDay` are covered by unit tests (time buckets, honest connection lines, project
+  inclusion). The way the snapshot flows into a live online chat has not been run on hardware.
+- **Only ever states real, current data.** The snapshot is the clock's time-of-day, the
+  connection state, the offline-only setting, and the most-recent active project from the
+  store. It never invents a project or a state, and the project line is omitted when there
+  is none.
+- **It is advisory, not a hard guarantee.** The snapshot is added to the AI's system prompt
+  to steer answers (e.g. don't promise to "look things up" when offline); it cannot *force*
+  a third-party model to obey. The hard guarantees stay where they were — offline commands
+  never touch the network, and each reply keeps its truthful source tag.
+- **Only the online chat path uses it.** Offline command replies and the other screens are
+  unchanged; this snapshot grounds the conversational AI turn specifically.
+- **Point-in-time.** It reflects the moment the turn started and does not update mid-answer
+  if connectivity changes.
+- **Source tracking** (the other half of §2) was already implemented: every assistant
+  message carries a source tag (ÇEVRİMDIŞI / YAPAY ZEKÂ / CİHAZ / BİLGİ) in the UI.
+
 ## Autonomous task agent (5.0 §1 & §4)
 
 - **Safety core is pure and unit-tested; screen not verified on a device.** The tool

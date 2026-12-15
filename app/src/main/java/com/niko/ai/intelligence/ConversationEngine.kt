@@ -11,6 +11,9 @@ import com.niko.ai.domain.model.ProjectDetail
 import com.niko.ai.domain.model.ResponseSource
 import com.niko.ai.domain.repository.MemoryRepository
 import com.niko.ai.domain.repository.ProjectRepository
+import com.niko.ai.intelligence.context.ContextPromptBuilder
+import com.niko.ai.intelligence.context.SituationalContext
+import com.niko.ai.intelligence.context.TimeOfDay
 import com.niko.ai.intelligence.providers.ProviderFactory
 import com.niko.ai.intelligence.providers.ProviderResolution
 import com.niko.ai.intelligence.providers.ProviderUnavailable
@@ -76,7 +79,8 @@ class ConversationEngine(
                 val provider = (resolution as ProviderResolution.Ready).provider
                 val memories = runCatching { memoryRepository.findRelevant(input, 5) }.getOrDefault(emptyList())
                 val projectContext = runCatching { projectContextFor(input) }.getOrNull()
-                val system = NikoPersona.buildSystemPrompt(settings, memories, projectContext)
+                val situation = runCatching { situationalContext(settings, isOnline) }.getOrNull()
+                val system = NikoPersona.buildSystemPrompt(settings, memories, projectContext, situation)
                 val messages = buildList {
                     add(ChatMessage(Role.SYSTEM, system))
                     addAll(history.takeLast(10))
@@ -113,6 +117,24 @@ class ConversationEngine(
                 if (!finished) emit(EngineEvent.Failure("Bağlantı beklenmedik şekilde kesildi."))
             }
         }
+    }
+
+    /**
+     * Builds an honest situational snapshot for the system prompt (5.0 §2). Time of day comes from
+     * the device clock, the connection state from the caller, offline-only from settings, and the
+     * active project from the store — all real, nothing invented.
+     */
+    private suspend fun situationalContext(settings: NikoSettings, isOnline: Boolean): String {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val activeProject = runCatching { projectRepository.mostRecentActive()?.name }.getOrNull()
+        return ContextPromptBuilder.build(
+            SituationalContext(
+                timeOfDay = TimeOfDay.fromHour(hour),
+                isOnline = isOnline,
+                offlineOnly = settings.offlineOnly,
+                activeProjectName = activeProject,
+            ),
+        )
     }
 
     /** Finds a project the user's message refers to and renders its stored facts for grounding. */

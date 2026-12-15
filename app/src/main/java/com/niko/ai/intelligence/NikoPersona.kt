@@ -17,6 +17,7 @@ object NikoPersona {
         settings: NikoSettings,
         memories: List<Memory>,
         projectContext: String? = null,
+        situationalContext: String? = null,
     ): String {
         val name = settings.assistantName.ifBlank { "Niko" }
         val now = SimpleDateFormat("d MMMM yyyy, EEEE HH:mm", TURKISH).format(Date())
@@ -47,6 +48,10 @@ object NikoPersona {
             ""
         }
 
+        // Context awareness (5.0 §2): an honest situational snapshot (time of day, connection,
+        // active project). Empty when not supplied, so the prompt is unchanged in that case.
+        val situationBlock = situationalContext.orEmpty()
+
         return buildString {
             append("Senin adın $name. Türkçe konuşan, kişisel bir yapay zekâ asistanısın.\n")
             append("Şu an: $now.\n\n")
@@ -62,6 +67,7 @@ object NikoPersona {
             append("- Bir bilgiye erişimin yoksa veya güncel değilse bunu dürüstçe belirt.\n")
             append("- Bir Android uygulamasının içindesin. Uygulama açma, hatırlatıcı kurma, saat/pil gibi cihaz işlemleri uygulamanın komut sistemiyle yapılır; bunları sen doğrudan yapmış gibi konuşma.\n")
             append("- Gerçek bir insan olduğunu iddia etme; sen bir yapay zekâ asistanısın.\n")
+            append(situationBlock)
             append(memoryBlock)
             append(projectBlock)
         }
