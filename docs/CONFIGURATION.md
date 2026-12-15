@@ -19,7 +19,7 @@ and never in the APK.
 | **Theme** | Force dark (recommended for the orb) or follow system. | Dark |
 | **AI provider** | NONE / Niko backend / OpenAI-compatible. See below. | NONE |
 | **Offline mode** | Forces Niko to stay offline even with a network. | off |
-| **Wake word ("Hey Niko")** | Opt-in, experimental always-listening mode (microphone foreground service). Requires the mic permission. | off |
+| **Wake word ("Hey Niko")** | Always-listening mode (microphone foreground service). Wakes the screen over the lock screen on detection. Requires a one-time mic permission. | **on** |
 | **Notifications** | Master toggle for reminder notifications. | on |
 
 > **Wake word:** when enabled, Niko listens for "Hey Niko" via a foreground

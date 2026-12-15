@@ -216,20 +216,72 @@ class WakeWordService : Service() {
         lastWakeAtMs = System.currentTimeMillis()
         stopRecognizer()
         WakeWordBus.signalWake()
-        runCatching {
-            startActivity(
-                Intent(this, MainActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                    )
-                    putExtra(MainActivity.EXTRA_FROM_WAKE_WORD, true)
-                },
-            )
-        }
+        wakeScreenAndLaunch()
         // Safety net: if the assistant never takes over, resume listening.
         scheduleRestart(6_000L)
+    }
+
+    /**
+     * Turns the screen on and brings Niko to the front even when the device is locked (5.0).
+     * Uses two mechanisms together for OEM reliability: a brief wake lock to light the screen,
+     * and a high-priority full-screen-intent notification (the alarm/call pattern) that launches
+     * [MainActivity] over the lock screen. A direct [startActivity] covers the already-unlocked
+     * case. A secure keyguard (PIN/biometric) still requires the user to authenticate to fully
+     * unlock — Niko shows over the lock screen and is usable by voice without unlocking.
+     */
+    private fun wakeScreenAndLaunch() {
+        acquireScreenWake()
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+            putExtra(MainActivity.EXTRA_FROM_WAKE_WORD, true)
+        }
+        val pending = PendingIntent.getActivity(
+            this,
+            1,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(this, NikoApplication.WAKE_TRIGGER_CHANNEL)
+            .setContentTitle("Niko")
+            .setContentText("Seni dinliyorum…")
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setFullScreenIntent(pending, true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(10_000L)
+            .build()
+        runCatching {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED ||
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            ) {
+                androidx.core.app.NotificationManagerCompat.from(this).notify(WAKE_TRIGGER_NOTIF_ID, notification)
+            }
+        }
+        // Direct launch too — succeeds when already unlocked / app in foreground.
+        runCatching { startActivity(intent) }
+    }
+
+    /** Briefly turns the screen on. FULL_WAKE_LOCK is deprecated but still the reliable way to
+     *  light the screen from a service; released automatically after a few seconds. */
+    private fun acquireScreenWake() {
+        runCatching {
+            val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+            @Suppress("DEPRECATION")
+            val lock = pm.newWakeLock(
+                android.os.PowerManager.FULL_WAKE_LOCK or
+                    android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    android.os.PowerManager.ON_AFTER_RELEASE,
+                "niko:wakeword",
+            )
+            @Suppress("DEPRECATION")
+            lock.acquire(5_000L)
+        }
     }
 
     // --- helpers ---
@@ -266,6 +318,7 @@ class WakeWordService : Service() {
 
     private companion object {
         const val NOTIF_ID = 4201
+        const val WAKE_TRIGGER_NOTIF_ID = 4202
         const val COOLDOWN_MS = 3_000L
     }
 }

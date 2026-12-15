@@ -9,6 +9,10 @@
     <!-- Optional, opt-in "Hey Niko" wake word runs as a microphone foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Wake the screen and show Niko over the lock screen when "Hey Niko" is heard (5.0). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
 
     <!-- Microphone is recommended, not required, so the app installs on mic-less devices. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

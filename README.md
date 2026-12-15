@@ -118,10 +118,18 @@ Kotlin DSL.
 
 ## Privacy
 
-- Microphone audio is captured **only** while you hold to talk (or, if you opt
-  into the "Hey Niko" wake word, while the clearly-notified foreground service
-  listens for that phrase) and is handed to the Android speech recognizer; Niko
-  does not record or upload audio.
+- Microphone audio is captured while you hold to talk, or — with the **"Hey Niko"
+  wake word** (on by default in 5.0, after a one-time mic grant) — while the
+  clearly-notified foreground service listens for that phrase on-device; audio is
+  handed to the Android speech recognizer and Niko does not record or upload it. You
+  can turn the wake word off in Settings; push-to-talk always works.
+- When it hears "Hey Niko" with the screen off/locked, Niko **turns the screen on and
+  appears over the lock screen** so you can talk hands-free. On a device with a secure
+  lock, fully unlocking still requires your PIN/biometric — Niko works over the lock
+  screen by voice without bypassing it.
+- **No API key is needed** for anything that runs on-device: the wake word, voice,
+  offline commands, memory, projects and offline OCR all work with zero setup. A key
+  (or the backend) is only ever needed for the optional online AI chat and research.
 - Your notes, projects, reminders and preferences stay in a **local** Room
   database and DataStore.
 - Secrets are encrypted with the **Android Keystore**; they are never written to

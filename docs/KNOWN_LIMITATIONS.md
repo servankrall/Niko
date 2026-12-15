@@ -23,8 +23,17 @@ capability.
 
 ## Wake word ("Hey Niko")
 
-- **Implemented, opt-in, and experimental.** Off by default; enable it in
-  Settings. The app remains fully usable without it — push-to-talk is primary.
+- **On by default (5.0), after a one-time microphone grant.** You can disable it in
+  Settings; the app remains fully usable without it — push-to-talk is primary.
+- **Wakes the screen over the lock screen (5.0).** On hearing "Hey Niko" with the
+  screen off or locked, Niko turns the screen on and shows itself over the lock
+  screen (full-screen-intent notification + a brief wake lock + `showWhenLocked` /
+  `turnScreenOn`). **A secure keyguard is never bypassed:** on a device with a
+  PIN/pattern/biometric lock, Niko appears over the lock screen and is usable by
+  voice, but fully unlocking to other apps still requires the user to authenticate.
+  Background-activity-launch and full-screen-intent behaviour vary by OEM and Android
+  version, and on Android 14+ the full-screen-intent permission may be restricted —
+  this has **not** been verified on hardware this round.
 - It runs the Android `SpeechRecognizer` in a restart loop inside a **microphone
   foreground service** (with a persistent, honest notification), with **no extra
   ML dependency or model download**. For reliability it prefers the platform

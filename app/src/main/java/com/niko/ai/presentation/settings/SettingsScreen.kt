@@ -168,9 +168,11 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 )
             }
             Text(
-                "Deneysel. Açıkken Niko arka planda mikrofonu dinler ve kalıcı bir bildirim gösterir; " +
-                    "pili daha hızlı tüketir ve bazı cihazlarda internet gerektirir. Varsayılan kapalıdır — " +
-                    "bas-konuş her zaman çalışır.",
+                "Varsayılan olarak AÇIK. \"Hey Niko\" dediğinde ekran kapalı/kilitliyse bile ekranı açıp " +
+                    "Niko'yu öne getirir (güvenli kilitte tam açılış için yine PIN/parmak izi gerekir; Niko " +
+                    "kilit ekranı üstünde sesle çalışır). Açıkken Niko arka planda mikrofonu dinler ve kalıcı " +
+                    "bir bildirim gösterir; pili daha hızlı tüketir ve bazı cihazlarda internet gerektirir. " +
+                    "Kapatabilirsin — bas-konuş her zaman çalışır.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
