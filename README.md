@@ -40,10 +40,16 @@ connects to a real Android system or clearly tells the user it is unavailable:
   **only** from explicitly stored data — upcoming reminders and open project tasks.
   Niko may *propose* a reminder for an open task, but it **never creates one without
   your explicit confirmation**, and it invents nothing.
-- **Voice personalization** (new): the Turkish voice picker shows friendly labels and
+- **Voice personalization**: the Turkish voice picker shows friendly labels and
   flags honestly whether each voice needs a network connection; a "Sesi dene" button
   previews the selected voice, rate and pitch. The chosen voice is **persisted and
   survives app restarts**.
+- **Smart research mode** (new): a dedicated "Araştırma" screen performs **real web
+  search** through the Niko backend (the search API key stays **server-side**, never
+  in the app) and shows the **real sources** it found. An optional AI summary is
+  grounded strictly on those sources and labelled as such. Niko **never fabricates
+  sources or results** — when research isn't configured or you're offline it says so
+  and offers a one-tap browser search instead.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 

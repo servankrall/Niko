@@ -101,6 +101,20 @@ class OfflineCommandParser {
             return OfflineCommand.OpenSuggestions
         }
 
+        // --- Smart Research Mode (4.0 §6): open the research screen with the user's query. ---
+        // Needs an explicit research intent so ordinary "birini ara" (call someone) or app-open
+        // phrases do not misfire. "internette/internetten … ara/bul" counts even when the words
+        // are not adjacent ("internette iklim değişikliğini ara").
+        val researchPhrase = n.contains("arastir") || n.contains("kaynak bul") ||
+            n.contains("kaynak goster") || n.contains("guncel haber") ||
+            n.contains("haberleri arastir") || n.contains("son dakika") ||
+            n.contains("webde ara") || n.contains("web de ara")
+        val internetSearch = (n.contains("internette") || n.contains("internetten")) &&
+            (n.contains("ara") || n.contains("bul"))
+        if (researchPhrase || internetSearch) {
+            return OfflineCommand.OpenResearch(researchQuery(raw))
+        }
+
         if (mentionsReminder) {
             val parsed = ReminderTimeParser.parse(raw)
             val title = titleFromReminder(raw)
@@ -252,6 +266,26 @@ class OfflineCommandParser {
             norm.isNotBlank() && norm !in drop
         }
         return kept.joinToString(" ").trim(' ', ',', '.', ':', '-').take(60)
+    }
+
+    /**
+     * Extracts a clean search query from a research utterance by dropping only the imperative
+     * command tokens ("araştır", "internette", "ara", …) while keeping content words (including
+     * "güncel", "haber", "son dakika"). Returns null when nothing but command words remain, so the
+     * research screen simply opens empty rather than searching for a verb.
+     */
+    private fun researchQuery(raw: String): String? {
+        val drop = setOf(
+            "niko", "lutfen", "bana", "arastir", "arastirma", "arastirabilir", "arastirir",
+            "internette", "internetten", "internet", "webde", "web", "de", "da",
+            "ara", "arar", "bul", "bulur", "kaynak", "kaynaklar", "goster",
+        )
+        val kept = raw.split(Regex("\\s+")).filter { word ->
+            val norm = word.normalizeTr().trim('?', '!', '.', ',', ':', ';')
+            norm.isNotBlank() && norm !in drop
+        }
+        val query = kept.joinToString(" ").trim(' ', ',', '.', ':', '-', '?', '!')
+        return query.ifBlank { null }
     }
 
     private fun titleFromReminder(raw: String): String {

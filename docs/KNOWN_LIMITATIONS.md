@@ -114,6 +114,28 @@ capability.
   selected voice is persisted and re-applied on TTS init, but which voices exist is
   outside the app's control.
 
+## Smart Research Mode (4.0 §6)
+
+- **Code-complete; backend verified, live search and on-device flow not verified.**
+  The backend endpoint (503/400/normalization) and all pure app logic are tested; the
+  **live Tavily/Brave calls were not exercised** (no API keys available in this round),
+  and the research screen has not been run on a device. See [TESTING.md](TESTING.md).
+- **Research requires a backend with a search provider.** Real web search needs an API
+  key, which must stay server-side (never bundled in the app), so research runs only
+  through the Niko backend configured with `SEARCH_PROVIDER` + key. With no backend
+  URL, or a backend without a search provider, Niko says research is unavailable and
+  offers a browser search — it does **not** fabricate sources or fall back to an LLM
+  inventing links.
+- **Sources are the primary output; the AI summary is secondary.** Any summary is
+  grounded strictly on the returned sources (or is the search provider's own answer),
+  is labelled as such, and is shown alongside the real, tappable sources so you can
+  verify it. If no chat provider is configured, Niko shows sources without a summary.
+- **Not a browsing agent.** Niko searches and summarises; it does not navigate within
+  pages, log in, or interact with sites. The "Tarayıcıda ara" fallback hands off to
+  your real browser (DuckDuckGo) for that.
+- **Provider contracts.** Tavily and Brave are integrated against their documented
+  REST APIs; other providers would need a small addition to the backend.
+
 ## AI features
 
 - **No provider is bundled.** You must configure an AI provider or the backend
@@ -124,8 +146,9 @@ capability.
   tool execution paths are the offline/local ones.
 - **File & image analysis:** PDFBox is wired into the app, but there is no
   dedicated document/image-analysis UI in this release.
-- **Web research:** only a backend stub exists; there is no live web-browsing
-  feature.
+- **Web research** is implemented as Smart Research Mode (4.0 §6, below) — a real
+  backend search with real sources, not a stub. It is not a full browsing agent: it
+  searches and summarises, it does not click through or fill forms on pages.
 
 ## Backend
 

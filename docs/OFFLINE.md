@@ -26,6 +26,7 @@ that it needs internet — it does not guess.
 | `kısa konuş` · `uzun anlat` · `esprili ol` · `profesyonel ol` · `samimi ol` | Learns a communication-style preference and keeps it across restarts. |
 | `fotoğrafı oku` · `görseli analiz et` · `resmi incele` | Opens Visual Intelligence (pick/capture an image → on-device OCR offline, or AI description when online). |
 | `bana ne önerirsin` · `bugün ne var` · `ne yapmalıyım` · `bana yardımcı ol` | Opens the proactive "Öneriler" screen, built only from your stored reminders and open project tasks (read-only; nothing is created without your confirmation). |
+| `… araştır` · `internette … ara` · `kaynak bul` · `güncel haber` | Opens the "Araştırma" screen with your query. The **search itself needs internet + a research backend** (see below); the screen opens offline but will tell you honestly if it can't search. |
 | `el feneri aç` / `kapat` · `fener aç` | Toggles the flashlight (CameraManager torch). |
 | `şarj` · `pil durumu` · `batarya` | Reports battery level/charging. |
 | `depolama` · `boş alan` · `disk` | Reports free storage. |
@@ -61,6 +62,13 @@ tells you plainly if no text was found — it never invents a description.
 from your stored reminders and open project tasks. Niko never invents a task, and
 it only ever *proposes* a reminder — it creates one solely after you tap "Kur" in
 the confirmation dialog.
+
+**Smart research** ("Araştırma") **needs the internet and a research backend.** The
+real web search runs server-side (so the search key never ships in the app), and
+Niko shows the **real sources** it finds — it never fabricates sources or results.
+When you are offline, or no research backend/search provider is configured, the
+research screen says so plainly and offers a one-tap browser search instead. See
+[AI_PROVIDERS.md](AI_PROVIDERS.md) for how to enable it.
 
 ## Speech while offline
 

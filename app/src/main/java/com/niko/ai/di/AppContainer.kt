@@ -21,6 +21,8 @@ import com.niko.ai.intelligence.ConversationEngine
 import com.niko.ai.intelligence.TaskRouter
 import com.niko.ai.intelligence.net.SseChatClient
 import com.niko.ai.intelligence.providers.ProviderFactory
+import com.niko.ai.intelligence.research.ResearchClient
+import com.niko.ai.intelligence.research.ResearchUseCase
 import com.niko.ai.intelligence.vision.MlKitOcr
 import com.niko.ai.intelligence.vision.VisionClient
 import com.niko.ai.intelligence.vision.VisionUseCase
@@ -136,6 +138,17 @@ class AppContainer(context: Context) {
 
     val proactiveUseCase: ProactiveUseCase by lazy {
         ProactiveUseCase(projectRepository, reminderRepository)
+    }
+
+    // --- Smart Research Mode (4.0 §6): real web search via the backend; sources never faked ---
+    val researchClient: ResearchClient by lazy { ResearchClient(okHttpClient, json) }
+    val researchUseCase: ResearchUseCase by lazy {
+        ResearchUseCase(
+            settingsRepository = settingsRepository,
+            connectivity = connectivityObserver,
+            providerFactory = providerFactory,
+            researchClient = researchClient,
+        )
     }
 
     // --- Voice (app-scoped singletons) ---

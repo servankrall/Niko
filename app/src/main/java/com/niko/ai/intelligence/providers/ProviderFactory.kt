@@ -25,6 +25,16 @@ data class VisionEndpoint(
 )
 
 /**
+ * The resolved details needed to call the Niko backend's `/v1/research` endpoint (4.0 §6). Real
+ * web search needs an API key that must stay server-side, so research runs only through the Niko
+ * backend — never a key bundled in the app. Null when no backend URL is configured.
+ */
+data class ResearchEndpoint(
+    val url: String,
+    val authHeader: Pair<String, String>?,
+)
+
+/**
  * Builds the configured [AIProvider] from settings + the securely stored key. Secrets are read
  * from the Keystore-backed store and never logged or embedded in the APK (Part 13 & 15).
  */
@@ -78,6 +88,20 @@ class ProviderFactory(
                 }
             }
         }
+    }
+
+    /**
+     * Resolves the Niko backend research endpoint from settings, or null when no backend URL is
+     * set. Research works only via the Niko backend (that is where the search API key lives), so
+     * this is independent of which chat provider is selected — the user may chat through an
+     * OpenAI-compatible provider yet still point at a Niko backend for research.
+     */
+    fun researchEndpoint(settings: NikoSettings): ResearchEndpoint? {
+        if (settings.backendBaseUrl.isBlank()) return null
+        val url = settings.backendBaseUrl.trimEnd('/') + "/v1/research"
+        val token = secureStore.getSecret(SecureStore.BACKEND_TOKEN)
+        val auth = token?.takeIf { it.isNotBlank() }?.let { "Authorization" to "Bearer $it" }
+        return ResearchEndpoint(url, auth)
     }
 
     /**

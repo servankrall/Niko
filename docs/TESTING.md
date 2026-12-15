@@ -21,12 +21,12 @@ It is deliberately honest about the gaps.
 Only non-blocking deprecation warnings remain (`Icons.Rounded.Send`,
 `Modifier.menuAnchor()`).
 
-### Unit tests — `./gradlew :app:testDebugUnitTest` → **91/91 passing**
+### Unit tests — `./gradlew :app:testDebugUnitTest` → **111/111 passing**
 
 | Suite | Tests | Covers |
 |-------|-------|--------|
 | `CalculatorTest` | 5 | Safe arithmetic evaluator: precedence, parentheses, division, invalid input. |
-| `OfflineCommandParserTest` | 24 | Turkish command routing: project commands (create / continue / list), preference learning ("kısa konuş", "esprili ol"), the vision command ("fotoğrafı oku"), and the new proactive-suggestions command ("bana ne önerirsin?", "ne yapmalıyım?", "bana yardımcı ol") — while "resmi ol" stays a preference, "kamerayı aç" still opens the camera app, and small talk ("bugün nasılsın?") still goes to the AI. |
+| `OfflineCommandParserTest` | 29 | Turkish command routing: project commands (create / continue / list), preference learning ("kısa konuş", "esprili ol"), the vision command ("fotoğrafı oku"), the proactive-suggestions command, and the new research command ("… araştır", "internette … ara") with query extraction that keeps content words — while "resmi ol" stays a preference, "kamerayı aç" opens the camera, "birini ara" is **not** research, and small talk still goes to the AI. |
 | `TextUtilsTest` | 2 | Turkish normalization (İ/ı, ş, ğ, ö, ç, ü), keyword extraction. |
 | `WakeWordMatcherTest` | 5 | "Hey Niko" fuzzy matching across common mishearings; rejects "nikon camera" and unrelated speech. |
 | `MemoryRankerTest` | 6 | Relevance ranking by keyword overlap + importance + recency + category; empty-query importance/recency fallback; limit respected. |
@@ -37,6 +37,9 @@ Only non-blocking deprecation warnings remain (`Icons.Rounded.Send`,
 | `VisionAnalyzerTest` | 9 | Honest online-vs-OCR decision matrix: online success, online failure → OCR fallback, offline-only skips online, and the correct "unavailable" reason (OFFLINE / ONLINE_NOT_CONFIGURED / NO_TEXT_FOUND). |
 | `VoiceLabelerTest` | 6 | Friendly Turkish voice labels: one-based numbering, honest quality buckets (high/low, and no quality word for normal/unknown), and honest network flag (çevrimiçi/çevrimdışı). |
 | `ProactiveSuggestionEngineTest` | 11 | Suggestions built only from stored data: upcoming reminders (24h window, inclusive bounds, soonest first; excludes past/disabled/completed), open-task projects (most-recent first, first three tasks shown), proposing a reminder for the top task **only** when not already covered, and the result cap. |
+| `ResearchRequestBuilderTest` | 4 | Builds the backend research body: query trimmed, `max_results` coerced to 1–10, default applied. |
+| `ResearchResponseParserTest` | 7 | Parses backend search JSON into real sources; **drops any result without a URL**; JSON-null / missing answer → null; missing title/snippet → empty (never invented); blank/empty handled. |
+| `ResearchSynthesisPromptBuilderTest` | 4 | The grounded-summary prompt forbids inventing sources ("SADECE", "UYDURMA", "Kaynaklarda bu bilgi yok"), numbers every source, includes the query, and clips long snippets. |
 
 > Two real bugs were caught and fixed by these tests. (1) The date rule matched
 > the substring `gun` inside `bugün`, mis-routing "bugün nasılsın?" to a date
@@ -56,6 +59,20 @@ Run locally with no key configured:
 | `POST /v1/chat/completions` (no key) | **HTTP 503** with a clear "not configured" message — **no fake AI reply**. |
 
 `main.py` imports and serves correctly under `uvicorn` with FastAPI 0.115.x.
+
+**Research endpoint (4.0 §6) — exercised with FastAPI `TestClient` in this round:**
+
+| Request | Result |
+|---------|--------|
+| `GET /health` | now also reports `research_configured` and `search_provider`. |
+| `POST /v1/research` (no search provider) | **HTTP 503** honest "not configured" — **no fabricated sources**. |
+| `POST /v1/research` (empty query) | **HTTP 400**. |
+| `_normalize_results(...)` | **drops results without a URL**, keeps `{title,url,snippet}`, invents nothing (verified for both Tavily `content` and Brave `description` shapes). |
+| `POST /v1/research` (provider monkeypatched) | **HTTP 200** returning `{query, provider, results[], answer}` — real-shaped, provider answer passed through verbatim. |
+
+> The **live** Tavily/Brave calls were **not** exercised (no API keys available here);
+> the provider functions are written against their documented REST contracts. See the
+> on-device/live note in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## On-device testing — NOT completed ⚠️
 
@@ -82,6 +99,9 @@ and should be checked on your own device/emulator:
 - The **proactive "Öneriler" screen** against real Room data, and the
   reminder-proposal confirmation dialog actually scheduling a `WorkManager` reminder
   only after the user taps "Kur".
+- The **"Araştırma" screen** end to end against a live backend + real search provider
+  (Tavily/Brave), opening source URLs, the grounded AI summary, and the
+  "Tarayıcıda ara" browser fallback intent.
 
 The app compiles, builds a signed APK, and its offline logic is unit-tested, but
 **on-device behaviour is unverified**. See
@@ -163,6 +183,29 @@ inventing data or acting without consent:
 The engine and labeller are unit-tested; the **screen against real Room data, the
 voice preview on a real TTS engine, and voice persistence across a real restart have
 not been run on hardware** — please verify on a device.
+
+### Smart Research Mode (4.0 §6) — code-complete, compiles ✅ / live search unverified ⚠️
+
+Research mode performs a **real** web search and shows **real** sources; it never
+fabricates sources or results:
+
+- **Backend `POST /v1/research`** does the real search server-side (Tavily or Brave),
+  so the search key never ships in the app. It returns an honest **503** when no
+  search provider is configured and **400** on an empty query — verified here with
+  `TestClient`, including that URL-less results are dropped.
+- **Pure, unit-tested app logic:** `ResearchRequestBuilder`, `ResearchResponseParser`
+  (drops sources without a URL; invents nothing) and `ResearchSynthesisPromptBuilder`
+  (a strict, grounded, citation-only summary prompt).
+- **`ResearchUseCase`** checks connectivity + backend config, calls the client, and —
+  only if a chat provider is ready — adds an AI summary grounded strictly on the real
+  sources; otherwise it uses the search provider's own answer, or shows sources alone.
+- **UI:** an "Araştırma" screen with the real sources as the primary output, a clearly
+  labelled summary, honest unavailable states, and an always-available
+  "Tarayıcıda ara" browser fallback.
+
+Verified: backend behaviour (above) and all pure logic via unit tests. **Not** verified:
+the **live Tavily/Brave calls** (no keys here) and the **on-device UI/flow** (no device
+run). Please verify on a device with a backend that has a search provider configured.
 
 ## How to reproduce
 

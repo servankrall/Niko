@@ -25,6 +25,8 @@ import com.niko.ai.presentation.projects.ProjectsScreen
 import com.niko.ai.presentation.projects.ProjectsViewModel
 import com.niko.ai.presentation.reminders.RemindersScreen
 import com.niko.ai.presentation.reminders.RemindersViewModel
+import com.niko.ai.presentation.research.ResearchScreen
+import com.niko.ai.presentation.research.ResearchViewModel
 import com.niko.ai.presentation.settings.SettingsScreen
 import com.niko.ai.presentation.settings.SettingsViewModel
 import com.niko.ai.presentation.vision.VisionScreen
@@ -40,6 +42,7 @@ object Routes {
     const val PROJECT_DETAIL = "project/{id}"
     const val VISION = "vision"
     const val SUGGESTIONS = "suggestions"
+    const val RESEARCH = "research?q={q}"
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -66,6 +69,8 @@ fun NikoNavHost(container: AppContainer) {
                         target == "projects" -> navController.navigate(Routes.PROJECTS)
                         target == "vision" -> navController.navigate(Routes.VISION)
                         target == "suggestions" -> navController.navigate(Routes.SUGGESTIONS)
+                        target == "research" || target.startsWith("research?") ->
+                            navController.navigate(target)
                         target.startsWith("project/") -> navController.navigate(target)
                     }
                 }
@@ -78,6 +83,7 @@ fun NikoNavHost(container: AppContainer) {
                 onOpenProjects = { navController.navigate(Routes.PROJECTS) },
                 onOpenVision = { navController.navigate(Routes.VISION) },
                 onOpenSuggestions = { navController.navigate(Routes.SUGGESTIONS) },
+                onOpenResearch = { navController.navigate("research") },
                 onOpenReminders = { navController.navigate(Routes.REMINDERS) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onMicClick = {
@@ -141,6 +147,21 @@ fun NikoNavHost(container: AppContainer) {
                 onOpenProject = { id -> navController.navigate("project/$id") },
                 onOpenReminders = { navController.navigate(Routes.REMINDERS) },
             )
+        }
+
+        composable(
+            Routes.RESEARCH,
+            arguments = listOf(
+                navArgument("q") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            val initialQuery = backStackEntry.arguments?.getString("q")
+            val vm = nikoViewModel { ResearchViewModel(container, initialQuery) }
+            ResearchScreen(vm = vm, onBack = { navController.popBackStack() })
         }
     }
 }

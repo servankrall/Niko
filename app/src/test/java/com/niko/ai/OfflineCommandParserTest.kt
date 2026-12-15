@@ -126,6 +126,41 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun researchVerbOpensResearchAndStripsCommandWords() {
+        val cmd = parser.parse("İstanbul'un nüfusunu araştır")
+        assertTrue(cmd is OfflineCommand.OpenResearch)
+        assertEquals("İstanbul'un nüfusunu", (cmd as OfflineCommand.OpenResearch).query)
+    }
+
+    @Test
+    fun internetSearchOpensResearch() {
+        val cmd = parser.parse("internette iklim değişikliğini ara")
+        assertTrue(cmd is OfflineCommand.OpenResearch)
+        assertEquals("iklim değişikliğini", (cmd as OfflineCommand.OpenResearch).query)
+    }
+
+    @Test
+    fun currentNewsKeepsContentWords() {
+        val cmd = parser.parse("güncel haberleri araştır")
+        assertTrue(cmd is OfflineCommand.OpenResearch)
+        // "güncel" and "haberleri" are content, only the verb "araştır" is stripped.
+        assertEquals("güncel haberleri", (cmd as OfflineCommand.OpenResearch).query)
+    }
+
+    @Test
+    fun bareResearchVerbHasNullQuery() {
+        val cmd = parser.parse("araştır")
+        assertTrue(cmd is OfflineCommand.OpenResearch)
+        assertNull((cmd as OfflineCommand.OpenResearch).query)
+    }
+
+    @Test
+    fun callingSomeoneIsNotResearch() {
+        // "birini ara" (call someone) must not misfire as a web research command.
+        assertTrue(parser.parse("birini ara") !is OfflineCommand.OpenResearch)
+    }
+
+    @Test
     fun openCameraStillOpensApp() {
         val cmd = parser.parse("kamerayı aç")
         assertTrue(cmd is OfflineCommand.OpenExternalApp)

@@ -33,13 +33,36 @@ NIKO_APP_TOKEN = os.environ.get("NIKO_APP_TOKEN", "")  # optional app->backend a
 RATE_LIMIT_PER_MIN = int(os.environ.get("RATE_LIMIT_PER_MIN", "30"))
 REQUEST_TIMEOUT = float(os.environ.get("REQUEST_TIMEOUT", "120"))
 
+# Smart Research Mode (4.0 §6) — real web search, keys held server-side.
+# SEARCH_PROVIDER selects a real search API: "tavily" or "brave". Leave it empty to keep
+# research disabled; the endpoint then returns an honest 503 instead of any fabricated result.
+SEARCH_PROVIDER = os.environ.get("SEARCH_PROVIDER", "").strip().lower()
+TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "")
+BRAVE_API_KEY = os.environ.get("BRAVE_API_KEY", "")
+SEARCH_MAX_RESULTS = int(os.environ.get("SEARCH_MAX_RESULTS", "5"))
+
+
+def _research_configured() -> bool:
+    """True only when a real search provider is selected AND its key is present."""
+    if SEARCH_PROVIDER == "tavily":
+        return bool(TAVILY_API_KEY)
+    if SEARCH_PROVIDER == "brave":
+        return bool(BRAVE_API_KEY)
+    return False
+
 app = FastAPI(title="Niko Backend", version="1.0.0")
 
 # --------------------------------------------------------------------------------------
 # Usage + rate limiting (in-memory; fine for a single free-tier instance)
 # --------------------------------------------------------------------------------------
 _requests: Dict[str, Deque[float]] = defaultdict(deque)
-_usage = {"chat_requests": 0, "chat_errors": 0, "started_at": time.time()}
+_usage = {
+    "chat_requests": 0,
+    "chat_errors": 0,
+    "research_requests": 0,
+    "research_errors": 0,
+    "started_at": time.time(),
+}
 
 
 def _client_ip(request: Request) -> str:
@@ -84,6 +107,11 @@ class ChatRequest(BaseModel):
     stream: bool = True
 
 
+class ResearchRequest(BaseModel):
+    query: str
+    max_results: int = SEARCH_MAX_RESULTS
+
+
 # --------------------------------------------------------------------------------------
 # Endpoints
 # --------------------------------------------------------------------------------------
@@ -100,6 +128,8 @@ def health():
         "model": DEFAULT_MODEL,
         "upstream": OPENAI_BASE_URL,
         "app_token_required": bool(NIKO_APP_TOKEN),
+        "research_configured": _research_configured(),
+        "search_provider": SEARCH_PROVIDER or None,
     }
 
 
@@ -185,3 +215,119 @@ async def chat_completions(
             await client.aclose()
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+# --------------------------------------------------------------------------------------
+# Smart Research Mode (4.0 §6) — real web search; NEVER fabricated results.
+# --------------------------------------------------------------------------------------
+def _normalize_results(raw_results: List[dict], provider: str) -> List[dict]:
+    """Map a provider's raw results to {title, url, snippet}, keeping only entries that
+    carry a real URL. Nothing is invented: missing fields become empty strings."""
+    out: List[dict] = []
+    for item in raw_results:
+        url = (item.get("url") or "").strip()
+        if not url:
+            continue  # a source without a real URL is not a source we will show
+        if provider == "brave":
+            snippet = item.get("description") or ""
+        else:  # tavily
+            snippet = item.get("content") or ""
+        out.append(
+            {
+                "title": (item.get("title") or "").strip(),
+                "url": url,
+                "snippet": (snippet or "").strip(),
+            }
+        )
+    return out
+
+
+async def _tavily_search(query: str, max_results: int) -> dict:
+    """Tavily Search API (https://api.tavily.com/search). Returns real results + optional answer."""
+    payload = {
+        "api_key": TAVILY_API_KEY,
+        "query": query,
+        "max_results": max_results,
+        "search_depth": "basic",
+        "include_answer": True,
+    }
+    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+        resp = await client.post("https://api.tavily.com/search", json=payload)
+    if resp.status_code != 200:
+        raise HTTPException(status_code=resp.status_code, detail=resp.text[:500])
+    data = resp.json()
+    answer = data.get("answer")
+    return {
+        "results": _normalize_results(data.get("results") or [], "tavily"),
+        # Tavily's answer is its own grounded summary of real results; passed through and
+        # labelled as the search provider's answer. We never synthesize one here.
+        "answer": answer.strip() if isinstance(answer, str) and answer.strip() else None,
+    }
+
+
+async def _brave_search(query: str, max_results: int) -> dict:
+    """Brave Web Search API (https://api.search.brave.com/res/v1/web/search). Real results only."""
+    headers = {"Accept": "application/json", "X-Subscription-Token": BRAVE_API_KEY}
+    params = {"q": query, "count": max_results}
+    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+        resp = await client.get(
+            "https://api.search.brave.com/res/v1/web/search", headers=headers, params=params
+        )
+    if resp.status_code != 200:
+        raise HTTPException(status_code=resp.status_code, detail=resp.text[:500])
+    data = resp.json()
+    web_results = ((data.get("web") or {}).get("results")) or []
+    return {
+        "results": _normalize_results(web_results, "brave"),
+        "answer": None,  # Brave does not return a synthesized answer
+    }
+
+
+@app.post("/v1/research")
+async def research(
+    body: ResearchRequest,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+):
+    _check_app_token(authorization)
+
+    ip = _client_ip(request)
+    if _rate_limited(ip):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Try again shortly.")
+
+    query = (body.query or "").strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="Empty research query.")
+
+    if not _research_configured():
+        # Honest, actionable failure — never a fabricated search result.
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": "Research not configured: set SEARCH_PROVIDER (tavily|brave) and the "
+                "matching API key to enable real web search."
+            },
+        )
+
+    max_results = max(1, min(body.max_results or SEARCH_MAX_RESULTS, 10))
+    _usage["research_requests"] += 1
+    try:
+        if SEARCH_PROVIDER == "tavily":
+            found = await _tavily_search(query, max_results)
+        else:  # brave
+            found = await _brave_search(query, max_results)
+    except HTTPException:
+        _usage["research_errors"] += 1
+        raise
+    except httpx.HTTPError as exc:
+        _usage["research_errors"] += 1
+        raise HTTPException(status_code=502, detail=f"Search upstream error: {exc}") from exc
+
+    return JSONResponse(
+        content={
+            "query": query,
+            "provider": SEARCH_PROVIDER,
+            "results": found["results"],
+            "answer": found["answer"],
+        }
+    )

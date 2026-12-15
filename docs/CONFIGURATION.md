@@ -46,12 +46,23 @@ Two provider types are supported:
    `POST /v1/chat/completions` with SSE streaming (OpenAI, local LLM servers,
    compatible gateways). You provide the base URL, model id, and API key.
 
+### Smart Research Mode
+
+The **Araştırma** screen does a real web search and shows the real sources it finds.
+Because real search needs an API key that must stay server-side, research runs only
+through the **Niko backend** configured with a search provider (`SEARCH_PROVIDER` +
+key — see [AI_PROVIDERS.md](AI_PROVIDERS.md)). There is **no research key in the app
+or in Settings**. With no backend URL, or a backend without a search provider, the
+screen says research is unavailable and offers a one-tap browser search; it never
+fabricates sources.
+
 ### Where secrets go
 
 | Secret | Stored as | Location |
 |--------|-----------|----------|
 | OpenAI-compatible API key | `SecureStore` key `API_KEY` | Android Keystore (AES/GCM) |
 | Backend auth token | `SecureStore` key `BACKEND_TOKEN` | Android Keystore (AES/GCM) |
+| Search provider key (Tavily/Brave) | backend env var, **server-side only** | never on the device / never in the APK |
 
 Clearing a secret in Settings wipes it from the Keystore. Secrets are never
 logged — the OkHttp logging interceptor is set to `BASIC` and only in debug

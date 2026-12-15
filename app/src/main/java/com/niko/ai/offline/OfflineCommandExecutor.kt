@@ -1,5 +1,6 @@
 package com.niko.ai.offline
 
+import android.net.Uri
 import com.niko.ai.core.TURKISH
 import com.niko.ai.core.normalizeTr
 import com.niko.ai.domain.model.Memory
@@ -104,6 +105,17 @@ class OfflineCommandExecutor(
                 "Kayıtlı projelerine ve hatırlatıcılarına bakıp önerilerimi getiriyorum.",
                 navTarget = "suggestions",
             )
+
+        is OfflineCommand.OpenResearch -> {
+            val q = command.query?.trim().orEmpty()
+            val target = if (q.isBlank()) "research" else "research?q=${Uri.encode(q)}"
+            val text = if (q.isBlank()) {
+                "Araştırma modunu açıyorum. Ne araştırmamı istersin?"
+            } else {
+                "\"$q\" için internette gerçek kaynaklar arıyorum."
+            }
+            CommandResult(text, navTarget = target)
+        }
 
         is OfflineCommand.CreateProject -> {
             val id = projectRepository.create(command.name)

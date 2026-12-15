@@ -53,13 +53,46 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 | `DEFAULT_MODEL` | Model id used when the app doesn't send one. | no |
 | `NIKO_APP_TOKEN` | If set, the app must send `Authorization: Bearer <token>`. | no |
 | `RATE_LIMIT_PER_MIN` | Per-IP request cap per minute. | no |
+| `SEARCH_PROVIDER` | Real web-search provider for research mode: `tavily` or `brave`. Empty = research disabled. | no (for research) |
+| `TAVILY_API_KEY` | Key for Tavily (`https://api.tavily.com`) when `SEARCH_PROVIDER=tavily`. | if using Tavily |
+| `BRAVE_API_KEY` | Key for Brave Search (`https://api.search.brave.com`) when `SEARCH_PROVIDER=brave`. | if using Brave |
+| `SEARCH_MAX_RESULTS` | Default number of sources to return (1–10). | no |
 
 The backend is **honest about its state**:
 
-- `GET /health` → `{"configured": false, ...}` when `OPENAI_API_KEY` is missing.
+- `GET /health` → `{"configured": false, ...}` when `OPENAI_API_KEY` is missing;
+  also reports `"research_configured"` and the selected `"search_provider"`.
 - `POST /v1/chat/completions` → **HTTP 503** with a clear message when it is not
   configured. It never returns a fake AI reply.
+- `POST /v1/research` → **HTTP 503** when no search provider is configured. It never
+  returns a fabricated search result.
 - Over the rate limit → **HTTP 429**.
+
+### Smart Research Mode (4.0 §6)
+
+Research mode performs a **real web search** server-side so the search key never
+reaches the phone. Enable it by setting `SEARCH_PROVIDER` and the matching key:
+
+```bash
+# Tavily (purpose-built for LLM research; also returns a grounded "answer")
+SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=tvly-...
+
+# …or Brave Web Search
+SEARCH_PROVIDER=brave
+BRAVE_API_KEY=...
+```
+
+The endpoint returns only what the search API actually found — a list of
+`{title, url, snippet}` sources (and, for Tavily, its own `answer`). The app shows
+those **real sources** as the primary result and, if a chat provider is configured,
+adds an AI summary grounded strictly on them. Nothing is invented. With no search
+provider configured, the app says research is unavailable and offers a browser
+search instead — it does **not** fall back to an LLM making up links.
+
+> Research runs **only** through the Niko backend (Option B), because that is where
+> the search key lives. If you use a direct OpenAI-compatible provider (Option A)
+> without a backend URL, research mode will tell you a backend is needed.
 
 ### 2. Deploy for free
 
@@ -84,6 +117,8 @@ In **Settings → AI provider**:
 | Provider set but no API key | Honest message naming what is missing. |
 | No network, question needs AI | Honest message that internet is required; offline commands still work. |
 | Backend reachable but returns 503 | Surfaces the backend's real error, not a fake answer. |
+| Research with no backend URL | Research screen says a backend is needed; offers a browser search. |
+| Research backend up but no search provider | Honest "not configured" message; offers a browser search. No fabricated sources. |
 
 This is deliberate: Niko never invents an answer or claims success it cannot
 verify.
