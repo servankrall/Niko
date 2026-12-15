@@ -9,24 +9,24 @@ It is deliberately honest about the gaps.
 
 | Task | Result |
 |------|--------|
-| `./gradlew :app:assembleDebug` | **SUCCESS** → `app/build/outputs/apk/debug/app-debug.apk` (~70 MB) |
-| `./gradlew :app:assembleRelease` (signed) | **SUCCESS** → `app/build/outputs/apk/release/app-release.apk` (~63 MB) |
+| `./gradlew :app:assembleDebug` | **SUCCESS** → `app/build/outputs/apk/debug/app-debug.apk` (~72 MB) |
+| `./gradlew :app:assembleRelease` (signed) | **SUCCESS** → `app/build/outputs/apk/release/app-release.apk` (~65 MB) |
 
-> The APK grew by ~40 MB in this release because the **bundled, offline ML Kit
-> Latin OCR model** now ships inside it (no network/Play-Services download at
-> runtime). See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the size tradeoff.
+> The APK carries the **bundled, offline ML Kit Latin OCR model** (~40 MB, no
+> network/Play-Services download at runtime). See
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for the size tradeoff.
 | APK signature (`apksigner verify`) | **Valid** — Signer #1 `CN=Niko AI` |
 | Package metadata (`aapt dump badging`) | `com.niko.ai`, versionCode 1, versionName 1.0, minSdk 26, targetSdk 35, launcher `com.niko.ai.MainActivity` |
 
 Only non-blocking deprecation warnings remain (`Icons.Rounded.Send`,
 `Modifier.menuAnchor()`).
 
-### Unit tests — `./gradlew :app:testDebugUnitTest` → **70/70 passing**
+### Unit tests — `./gradlew :app:testDebugUnitTest` → **91/91 passing**
 
 | Suite | Tests | Covers |
 |-------|-------|--------|
 | `CalculatorTest` | 5 | Safe arithmetic evaluator: precedence, parentheses, division, invalid input. |
-| `OfflineCommandParserTest` | 20 | Turkish command routing: project commands (create / continue / list), preference learning ("kısa konuş", "esprili ol"), the new vision command ("fotoğrafı oku") — while "resmi ol" stays a preference and "kamerayı aç" still opens the camera app; small talk still goes to the AI. |
+| `OfflineCommandParserTest` | 24 | Turkish command routing: project commands (create / continue / list), preference learning ("kısa konuş", "esprili ol"), the vision command ("fotoğrafı oku"), and the new proactive-suggestions command ("bana ne önerirsin?", "ne yapmalıyım?", "bana yardımcı ol") — while "resmi ol" stays a preference, "kamerayı aç" still opens the camera app, and small talk ("bugün nasılsın?") still goes to the AI. |
 | `TextUtilsTest` | 2 | Turkish normalization (İ/ı, ş, ğ, ö, ç, ü), keyword extraction. |
 | `WakeWordMatcherTest` | 5 | "Hey Niko" fuzzy matching across common mishearings; rejects "nikon camera" and unrelated speech. |
 | `MemoryRankerTest` | 6 | Relevance ranking by keyword overlap + importance + recency + category; empty-query importance/recency fallback; limit respected. |
@@ -35,6 +35,8 @@ Only non-blocking deprecation warnings remain (`Icons.Rounded.Send`,
 | `ConversationSummarizerTest` | 6 | Deterministic summaries that only restate real message snippets and counts — never invent content; clipping and topic extraction. |
 | `VisionRequestBuilderTest` | 4 | Builds the OpenAI multimodal `/chat/completions` body correctly (text + base64 `image_url` data URL); blank prompt uses the default. |
 | `VisionAnalyzerTest` | 9 | Honest online-vs-OCR decision matrix: online success, online failure → OCR fallback, offline-only skips online, and the correct "unavailable" reason (OFFLINE / ONLINE_NOT_CONFIGURED / NO_TEXT_FOUND). |
+| `VoiceLabelerTest` | 6 | Friendly Turkish voice labels: one-based numbering, honest quality buckets (high/low, and no quality word for normal/unknown), and honest network flag (çevrimiçi/çevrimdışı). |
+| `ProactiveSuggestionEngineTest` | 11 | Suggestions built only from stored data: upcoming reminders (24h window, inclusive bounds, soonest first; excludes past/disabled/completed), open-task projects (most-recent first, first three tasks shown), proposing a reminder for the top task **only** when not already covered, and the result cap. |
 
 > Two real bugs were caught and fixed by these tests. (1) The date rule matched
 > the substring `gun` inside `bugün`, mis-routing "bugün nasılsın?" to a date
@@ -75,6 +77,11 @@ and should be checked on your own device/emulator:
   detection accuracy, background→foreground activation, battery impact).
 - The **voice-robustness fixes** (TTS cold-start queueing, the SPEAKING/ERROR
   watchdog, recovery when an OEM TTS engine never reports completion).
+- The **voice picker preview** ("Sesi dene"), the real set of Turkish voices an
+  engine exposes, and that the selected voice actually **survives an app restart**.
+- The **proactive "Öneriler" screen** against real Room data, and the
+  reminder-proposal confirmation dialog actually scheduling a `WorkManager` reminder
+  only after the user taps "Kur".
 
 The app compiles, builds a signed APK, and its offline logic is unit-tested, but
 **on-device behaviour is unverified**. See
@@ -137,6 +144,25 @@ The decision logic and request building are unit-tested; the **camera/gallery
 capture, ML Kit recognition on real images, and the live online vision call have not
 been run on hardware** — please verify on a device, ideally with and without a
 provider configured and with/without connectivity.
+
+### Proactive assistant & voice personalization (4.0 Phase C) — code-complete, compiles ✅ / on-device ⚠️
+
+Niko can now surface gentle, read-only help and preview its voice — without ever
+inventing data or acting without consent:
+
+- **Proactive suggestions:** `ProactiveSuggestionEngine` (pure, unit-tested) builds
+  suggestions **only** from stored reminders and open project tasks. A new "Öneriler"
+  screen lists them; Niko may *propose* a reminder for an open task, but
+  `ProactiveViewModel.createReminder` is wired **only** to an explicit confirmation
+  dialog ("Kur") — nothing is created automatically, and the empty state says so.
+- **Voice personalization:** `VoiceLabeler` (pure, unit-tested) turns raw engine voice
+  ids into friendly Turkish labels and flags honestly whether a voice needs the
+  network. Settings gained a "Sesi dene" preview button; the selected voice is
+  persisted (DataStore) and re-applied on TTS init, so it **survives restarts**.
+
+The engine and labeller are unit-tested; the **screen against real Room data, the
+voice preview on a real TTS engine, and voice persistence across a real restart have
+not been run on hardware** — please verify on a device.
 
 ## How to reproduce
 

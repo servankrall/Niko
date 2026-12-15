@@ -46,6 +46,7 @@ import com.niko.ai.domain.model.ProviderType
 import com.niko.ai.domain.model.ResponseLength
 import com.niko.ai.presentation.common.NikoScaffold
 import com.niko.ai.presentation.theme.NikoViolet
+import com.niko.ai.voice.VoiceLabeler
 import com.niko.ai.voice.WakeWordController
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -90,11 +91,11 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             SectionTitle("Ses")
             SliderRow("Konuşma hızı", settings.speechRate, 0.5f, 2.0f) { v -> vm.update { it.copy(speechRate = v) } }
             SliderRow("Ses tonu", settings.speechPitch, 0.5f, 2.0f) { v -> vm.update { it.copy(speechPitch = v) } }
-            VoicePicker(current = settings.ttsVoice, loadVoices = { vm.turkishVoiceNames() }) { v ->
+            VoicePicker(current = settings.ttsVoice, loadVoices = { vm.turkishVoiceOptions() }) { v ->
                 vm.update { it.copy(ttsVoice = v) }
             }
             Button(
-                onClick = { vm.speakSample() },
+                onClick = { vm.previewVoice(settings) },
                 colors = ButtonDefaults.buttonColors(containerColor = NikoViolet),
             ) { Text("Sesi dene") }
 
@@ -274,10 +275,20 @@ private fun SliderRow(label: String, value: Float, min: Float, max: Float, onCom
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VoicePicker(current: String, loadVoices: () -> List<String>, onSelect: (String) -> Unit) {
+private fun VoicePicker(
+    current: String,
+    loadVoices: () -> List<VoiceLabeler.LabeledVoice>,
+    onSelect: (String) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
-    var voices by remember { mutableStateOf<List<String>>(emptyList()) }
-    val displayed = if (current.isBlank()) "Sistem varsayılanı" else current
+    var voices by remember { mutableStateOf<List<VoiceLabeler.LabeledVoice>>(emptyList()) }
+    // Load once so the collapsed field can show a friendly label for the saved voice.
+    LaunchedEffect(Unit) { voices = loadVoices() }
+
+    val displayed = when {
+        current.isBlank() -> "Sistem varsayılanı"
+        else -> voices.firstOrNull { it.name == current }?.label ?: "Seçili ses"
+    }
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = {
@@ -296,7 +307,7 @@ private fun VoicePicker(current: String, loadVoices: () -> List<String>, onSelec
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("Sistem varsayılanı") }, onClick = { onSelect(""); expanded = false })
             voices.forEach { v ->
-                DropdownMenuItem(text = { Text(v) }, onClick = { onSelect(v); expanded = false })
+                DropdownMenuItem(text = { Text(v.label) }, onClick = { onSelect(v.name); expanded = false })
             }
             if (voices.isEmpty()) {
                 DropdownMenuItem(

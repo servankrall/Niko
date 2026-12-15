@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TipsAndUpdates
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -66,6 +67,7 @@ fun AssistantScreen(
     onOpenMemory: () -> Unit,
     onOpenProjects: () -> Unit,
     onOpenVision: () -> Unit,
+    onOpenSuggestions: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
     onMicClick: () -> Unit,
@@ -92,6 +94,7 @@ fun AssistantScreen(
             onOpenMemory = onOpenMemory,
             onOpenProjects = onOpenProjects,
             onOpenVision = onOpenVision,
+            onOpenSuggestions = onOpenSuggestions,
             onOpenReminders = onOpenReminders,
             onOpenSettings = onOpenSettings,
         )
@@ -183,6 +186,7 @@ private fun TopBar(
     onOpenMemory: () -> Unit,
     onOpenProjects: () -> Unit,
     onOpenVision: () -> Unit,
+    onOpenSuggestions: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -206,6 +210,11 @@ private fun TopBar(
                 Icon(Icons.Rounded.MoreVert, contentDescription = "Menü", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Öneriler") },
+                    leadingIcon = { Icon(Icons.Rounded.TipsAndUpdates, contentDescription = null) },
+                    onClick = { menuOpen = false; onOpenSuggestions() },
+                )
                 DropdownMenuItem(
                     text = { Text("Projeler") },
                     leadingIcon = { Icon(Icons.Rounded.FolderSpecial, contentDescription = null) },

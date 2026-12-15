@@ -185,6 +185,19 @@ class TextToSpeechManager(context: Context) {
             tts?.voices?.filter { it.locale.language == "tr" }?.sortedBy { it.name } ?: emptyList()
         }.getOrDefault(emptyList())
 
+    /** Turkish voices as pure [VoiceInfo] for the labeler/UI (4.0 §9). */
+    fun turkishVoiceInfos(): List<VoiceInfo> =
+        runCatching {
+            turkishVoices().map { v ->
+                VoiceInfo(
+                    name = v.name,
+                    localeTag = v.locale.toLanguageTag(),
+                    needsNetwork = v.isNetworkConnectionRequired,
+                    quality = v.quality,
+                )
+            }
+        }.getOrDefault(emptyList())
+
     private fun applyRate(rate: Float) {
         tts?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
     }

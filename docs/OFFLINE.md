@@ -25,6 +25,7 @@ that it needs internet — it does not guess.
 | `… projesine devam et` · `oyunuma devam` · `kaldığım yer` · `önceki projemi hatırla` | Recalls a project and reports its stored stages / decisions / open tasks (only real data). |
 | `kısa konuş` · `uzun anlat` · `esprili ol` · `profesyonel ol` · `samimi ol` | Learns a communication-style preference and keeps it across restarts. |
 | `fotoğrafı oku` · `görseli analiz et` · `resmi incele` | Opens Visual Intelligence (pick/capture an image → on-device OCR offline, or AI description when online). |
+| `bana ne önerirsin` · `bugün ne var` · `ne yapmalıyım` · `bana yardımcı ol` | Opens the proactive "Öneriler" screen, built only from your stored reminders and open project tasks (read-only; nothing is created without your confirmation). |
 | `el feneri aç` / `kapat` · `fener aç` | Toggles the flashlight (CameraManager torch). |
 | `şarj` · `pil durumu` · `batarya` | Reports battery level/charging. |
 | `depolama` · `boş alan` · `disk` | Reports free storage. |
@@ -55,6 +56,11 @@ in Settings. See [AI_PROVIDERS.md](AI_PROVIDERS.md).
 fully on-device and offline; **describing/interpreting** an image uses the online
 vision-capable provider. When offline or unconfigured, Niko falls back to OCR and
 tells you plainly if no text was found — it never invents a description.
+
+**Proactive suggestions** ("Öneriler") run **fully offline**: they are read only
+from your stored reminders and open project tasks. Niko never invents a task, and
+it only ever *proposes* a reminder — it creates one solely after you tap "Kur" in
+the confirmation dialog.
 
 ## Speech while offline
 

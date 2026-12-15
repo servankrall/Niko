@@ -94,6 +94,13 @@ class OfflineCommandParser {
             }
         }
 
+        // --- Proactive suggestions (4.0 §7) ---
+        if (n.contains("oneri") || n.contains("ne onerir") || n.contains("bugun ne var") ||
+            n.contains("ne yapmali") || n.contains("bana yardimci ol")
+        ) {
+            return OfflineCommand.OpenSuggestions
+        }
+
         if (mentionsReminder) {
             val parsed = ReminderTimeParser.parse(raw)
             val title = titleFromReminder(raw)

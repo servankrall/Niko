@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.niko.ai.di.AppContainer
 import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.security.SecureStore
+import com.niko.ai.voice.VoiceLabeler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,9 +51,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         _hasBackendToken.value = false
     }
 
-    fun turkishVoiceNames(): List<String> = container.tts.turkishVoices().map { it.name }
+    fun turkishVoiceOptions(): List<VoiceLabeler.LabeledVoice> =
+        VoiceLabeler.labelAll(container.tts.turkishVoiceInfos())
 
-    fun speakSample() {
+    /** Applies the current voice/rate/pitch immediately, then speaks a sample (4.0 §9 preview). */
+    fun previewVoice(current: NikoSettings) {
+        container.tts.setRate(current.speechRate)
+        container.tts.setPitch(current.speechPitch)
+        if (current.ttsVoice.isNotBlank()) container.tts.setVoice(current.ttsVoice)
         container.tts.speak("Merhaba, ben Niko. Sesimi böyle duyuyorsun.")
     }
 }

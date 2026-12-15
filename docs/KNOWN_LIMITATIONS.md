@@ -91,6 +91,29 @@ capability.
   bitmap — fine for OCR/description demos, not full-resolution capture. Gallery
   images are downscaled to ~1024 px before analysis to keep uploads small.
 
+## Proactive assistant & voice personalization (4.0 Phase C)
+
+- **Code-complete and unit-tested, but not verified on hardware.** The suggestion
+  engine and the voice labeller are covered by unit tests; the "Öneriler" screen
+  against real Room data, the voice preview on a real TTS engine, and voice
+  persistence across a real app restart have not been run on a device. See
+  [TESTING.md](TESTING.md).
+- **Suggestions are read-only and come only from stored data.** They are built
+  purely from your explicitly saved reminders and open project tasks. Niko never
+  invents a task, and it only ever *proposes* a reminder — nothing is created
+  without your explicit confirmation ("Kur"). This is a deliberate honesty/consent
+  guarantee, not a gap to "fix" by auto-creating reminders.
+- **Suggestions are rule-based, not predictive.** There is no learned model of your
+  habits or calendar; the engine surfaces upcoming reminders (next 24h) and
+  recently-updated projects with open tasks. It will not infer intent beyond that
+  stored data.
+- **Voice availability depends on the device/engine.** The picker lists only the
+  Turkish voices the on-device TTS engine actually exposes and labels honestly
+  whether each needs a network connection; on some engines quality metadata is
+  missing, in which case no quality label is shown rather than a guessed one. The
+  selected voice is persisted and re-applied on TTS init, but which voices exist is
+  outside the app's control.
+
 ## AI features
 
 - **No provider is bundled.** You must configure an AI provider or the backend

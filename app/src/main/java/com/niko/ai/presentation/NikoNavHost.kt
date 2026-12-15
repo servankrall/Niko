@@ -18,6 +18,8 @@ import com.niko.ai.presentation.history.HistoryScreen
 import com.niko.ai.presentation.history.HistoryViewModel
 import com.niko.ai.presentation.memory.MemoryScreen
 import com.niko.ai.presentation.memory.MemoryViewModel
+import com.niko.ai.presentation.proactive.ProactiveScreen
+import com.niko.ai.presentation.proactive.ProactiveViewModel
 import com.niko.ai.presentation.projects.ProjectDetailScreen
 import com.niko.ai.presentation.projects.ProjectsScreen
 import com.niko.ai.presentation.projects.ProjectsViewModel
@@ -37,6 +39,7 @@ object Routes {
     const val PROJECTS = "projects"
     const val PROJECT_DETAIL = "project/{id}"
     const val VISION = "vision"
+    const val SUGGESTIONS = "suggestions"
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -62,6 +65,7 @@ fun NikoNavHost(container: AppContainer) {
                         target == "settings" -> navController.navigate(Routes.SETTINGS)
                         target == "projects" -> navController.navigate(Routes.PROJECTS)
                         target == "vision" -> navController.navigate(Routes.VISION)
+                        target == "suggestions" -> navController.navigate(Routes.SUGGESTIONS)
                         target.startsWith("project/") -> navController.navigate(target)
                     }
                 }
@@ -73,6 +77,7 @@ fun NikoNavHost(container: AppContainer) {
                 onOpenMemory = { navController.navigate(Routes.MEMORY) },
                 onOpenProjects = { navController.navigate(Routes.PROJECTS) },
                 onOpenVision = { navController.navigate(Routes.VISION) },
+                onOpenSuggestions = { navController.navigate(Routes.SUGGESTIONS) },
                 onOpenReminders = { navController.navigate(Routes.REMINDERS) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onMicClick = {
@@ -126,6 +131,16 @@ fun NikoNavHost(container: AppContainer) {
         composable(Routes.VISION) {
             val vm = nikoViewModel { VisionViewModel(container) }
             VisionScreen(vm = vm, onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.SUGGESTIONS) {
+            val vm = nikoViewModel { ProactiveViewModel(container) }
+            ProactiveScreen(
+                vm = vm,
+                onBack = { navController.popBackStack() },
+                onOpenProject = { id -> navController.navigate("project/$id") },
+                onOpenReminders = { navController.navigate(Routes.REMINDERS) },
+            )
         }
     }
 }

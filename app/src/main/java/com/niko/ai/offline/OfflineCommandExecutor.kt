@@ -99,6 +99,12 @@ class OfflineCommandExecutor(
                 navTarget = "vision",
             )
 
+        OfflineCommand.OpenSuggestions ->
+            CommandResult(
+                "Kayıtlı projelerine ve hatırlatıcılarına bakıp önerilerimi getiriyorum.",
+                navTarget = "suggestions",
+            )
+
         is OfflineCommand.CreateProject -> {
             val id = projectRepository.create(command.name)
             CommandResult(

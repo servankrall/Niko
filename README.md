@@ -32,10 +32,18 @@ connects to a real Android system or clearly tells the user it is unavailable:
   and tasks, and conversation summaries are **deterministic** — Niko restates what
   was actually said and never invents memories or project progress. Style
   preferences ("kısa konuş", "profesyonel ol") are learned and survive restarts.
-- **Visual intelligence** (new): pick or capture an image and Niko either describes it
+- **Visual intelligence**: pick or capture an image and Niko either describes it
   with a vision-capable AI provider (when online and configured) or extracts text
   **offline** with on-device OCR (ML Kit, bundled model). It labels which path it used
   and says honestly when online analysis isn't available.
+- **Proactive suggestions** (new): a read-only "Öneriler" screen surfaces help built
+  **only** from explicitly stored data — upcoming reminders and open project tasks.
+  Niko may *propose* a reminder for an open task, but it **never creates one without
+  your explicit confirmation**, and it invents nothing.
+- **Voice personalization** (new): the Turkish voice picker shows friendly labels and
+  flags honestly whether each voice needs a network connection; a "Sesi dene" button
+  previews the selected voice, rate and pitch. The chosen voice is **persisted and
+  survives app restarts**.
 - API keys are **never bundled in the APK**. They are stored with the **Android
   Keystore** (AES/GCM) on-device, or kept server-side in the optional backend.
 

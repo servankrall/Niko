@@ -105,6 +105,27 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun adviceQueryOpensSuggestions() {
+        assertTrue(parser.parse("bugün bana ne önerirsin?") is OfflineCommand.OpenSuggestions)
+    }
+
+    @Test
+    fun whatShouldIDoOpensSuggestions() {
+        assertTrue(parser.parse("bugün ne yapmalıyım?") is OfflineCommand.OpenSuggestions)
+    }
+
+    @Test
+    fun helpMeOpensSuggestions() {
+        assertTrue(parser.parse("Niko, bana yardımcı ol") is OfflineCommand.OpenSuggestions)
+    }
+
+    @Test
+    fun smallTalkIsNotASuggestion() {
+        // "nasılsın" must not be swallowed by the suggestions rule.
+        assertNull(parser.parse("merhaba, bugün nasılsın?"))
+    }
+
+    @Test
     fun openCameraStillOpensApp() {
         val cmd = parser.parse("kamerayı aç")
         assertTrue(cmd is OfflineCommand.OpenExternalApp)

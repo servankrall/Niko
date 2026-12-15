@@ -16,6 +16,7 @@ import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
 import com.niko.ai.intelligence.memory.ConversationSummaryUseCase
+import com.niko.ai.intelligence.proactive.ProactiveUseCase
 import com.niko.ai.intelligence.ConversationEngine
 import com.niko.ai.intelligence.TaskRouter
 import com.niko.ai.intelligence.net.SseChatClient
@@ -131,6 +132,10 @@ class AppContainer(context: Context) {
 
     val conversationSummaryUseCase: ConversationSummaryUseCase by lazy {
         ConversationSummaryUseCase(conversationRepository, memoryRepository)
+    }
+
+    val proactiveUseCase: ProactiveUseCase by lazy {
+        ProactiveUseCase(projectRepository, reminderRepository)
     }
 
     // --- Voice (app-scoped singletons) ---
