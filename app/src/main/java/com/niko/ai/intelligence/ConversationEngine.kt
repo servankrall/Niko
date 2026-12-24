@@ -175,9 +175,11 @@ class ConversationEngine(
         }
     }
 
+    // Kept moderate so smaller models stay on-topic and relevant (high temperature made weak
+    // models ramble and drift off the question). Personality still comes through via the prompt.
     private fun temperatureFor(personality: Personality): Float = when (personality) {
-        Personality.WITTY -> 0.8f
-        Personality.WARM -> 0.7f
+        Personality.WITTY -> 0.6f
+        Personality.WARM -> 0.55f
         Personality.PROFESSIONAL -> 0.4f
     }
 

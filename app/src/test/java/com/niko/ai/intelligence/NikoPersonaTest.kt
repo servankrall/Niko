@@ -50,6 +50,21 @@ class NikoPersonaTest {
     }
 
     @Test
+    fun tellsModelToStayOnTheQuestion() {
+        val prompt = NikoPersona.buildSystemPrompt(settings(), emptyList())
+        // Guards against the old "inject Turkey/Black Sea trivia" behavior and off-topic drift.
+        assertTrue(prompt.contains("konuyu değiştirme", ignoreCase = true))
+        assertFalse(prompt.contains("Karadeniz"))
+    }
+
+    @Test
+    fun whenNameUnknownTellsModelNotToInvent() {
+        val prompt = NikoPersona.buildSystemPrompt(settings(userName = ""), emptyList())
+        assertTrue(prompt.contains("adını söylemedi"))
+        assertTrue(prompt.contains("UYDURMA"))
+    }
+
+    @Test
     fun includesMemoriesOnlyWhenPresent() {
         val empty = NikoPersona.buildSystemPrompt(settings(), emptyList())
         assertFalse(empty.contains("hatırladıkların"))
