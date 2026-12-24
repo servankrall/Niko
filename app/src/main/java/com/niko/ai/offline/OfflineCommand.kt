@@ -56,6 +56,8 @@ sealed interface OfflineCommand {
     data class CreateProject(val name: String) : OfflineCommand
     data class RememberNote(val content: String) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
+    /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
+    data class OpenNamedApp(val name: String) : OfflineCommand
     data object GoOffline : OfflineCommand
     data object GoOnline : OfflineCommand
     data class Flashlight(val on: Boolean) : OfflineCommand

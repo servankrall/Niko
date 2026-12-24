@@ -212,6 +212,17 @@ class OfflineCommandExecutor(
             CommandResult("Aklımda tuttum: \"$title\".")
         }
 
+        is OfflineCommand.OpenNamedApp -> {
+            if (tools.openAppByName(command.name)) {
+                CommandResult("“${command.name}” açılıyor.")
+            } else {
+                CommandResult(
+                    "“${command.name}” adlı bir uygulama bulamadım. Tam adını söyleyip tekrar dener misin?",
+                    success = false,
+                )
+            }
+        }
+
         is OfflineCommand.OpenExternalApp -> {
             if (!ToolRegistry.isAppTargetAllowed(command.target)) {
                 CommandResult("${command.label} için iznim yok.", success = false)

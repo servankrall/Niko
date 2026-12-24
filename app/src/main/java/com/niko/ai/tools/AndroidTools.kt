@@ -67,6 +67,33 @@ class AndroidTools(context: Context) {
     private fun launchPackage(pkg: String): Intent? =
         appContext.packageManager.getLaunchIntentForPackage(pkg)
 
+    /**
+     * Opens any installed app the user named by voice ("Trendyol'u aç"), by matching the spoken
+     * name against the labels of apps that have a launcher icon ([AppMatcher]). Returns true only
+     * when a confident match was found AND Android actually started it — never faked. Launching an
+     * app the user asked for by name is a safe, user-initiated action, so it needs no allowlist.
+     */
+    fun openAppByName(spokenName: String): Boolean {
+        val match = AppMatcher.bestMatch(spokenName, installedLaunchableApps()) ?: return false
+        val launch = launchPackage(match.packageName)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            ?: return false
+        return runCatching { appContext.startActivity(launch); true }.getOrDefault(false)
+    }
+
+    /** All apps with a launcher icon, excluding Niko itself. Visibility comes from the manifest's
+     *  <queries> launcher-intent entry (no QUERY_ALL_PACKAGES). */
+    private fun installedLaunchableApps(): List<InstalledApp> = runCatching {
+        val pm = appContext.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        pm.queryIntentActivities(intent, 0).mapNotNull { info ->
+            val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+            if (pkg == appContext.packageName) return@mapNotNull null
+            val label = runCatching { info.loadLabel(pm).toString() }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            InstalledApp(label, pkg)
+        }.distinctBy { it.packageName }
+    }.getOrDefault(emptyList())
+
     /** Opens the system clock app's alarm UI prefilled — the user confirms the alarm. */
     fun openSetAlarm(hour: Int, minute: Int, label: String): Boolean {
         val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {

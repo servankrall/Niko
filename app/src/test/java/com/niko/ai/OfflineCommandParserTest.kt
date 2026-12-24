@@ -32,6 +32,27 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun opensNamedAppByVoice() {
+        val cmd = parser.parse("Trendyol'u aç")
+        assertTrue(cmd is OfflineCommand.OpenNamedApp)
+        assertTrue((cmd as OfflineCommand.OpenNamedApp).name.contains("Trendyol"))
+    }
+
+    @Test
+    fun knownAppAliasBeatsGenericLaunch() {
+        // "spotify" is a known alias, so it resolves to the typed target, not a generic name.
+        val cmd = parser.parse("spotify uygulamasını aç")
+        assertTrue(cmd is OfflineCommand.OpenExternalApp)
+        assertEquals(AppTarget.SPOTIFY, (cmd as OfflineCommand.OpenExternalApp).target)
+    }
+
+    @Test
+    fun ordinarySentenceWithAcSubstringIsNotAppLaunch() {
+        // "acıktım" contains "ac" but is not an app-open request -> must stay null for the AI.
+        assertNull(parser.parse("çok acıktım"))
+    }
+
+    @Test
     fun createReminder() {
         assertTrue(parser.parse("bana yarın saat 9'da toplantıyı hatırlat") is OfflineCommand.CreateReminder)
     }

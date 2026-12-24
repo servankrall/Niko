@@ -1,5 +1,6 @@
 package com.niko.ai.voice
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -10,6 +11,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -222,15 +225,20 @@ class WakeWordService : Service() {
     }
 
     /**
-     * Turns the screen on and brings Niko to the front even when the device is locked (5.0).
-     * Uses two mechanisms together for OEM reliability: a brief wake lock to light the screen,
-     * and a high-priority full-screen-intent notification (the alarm/call pattern) that launches
-     * [MainActivity] over the lock screen. A direct [startActivity] covers the already-unlocked
-     * case. A secure keyguard (PIN/biometric) still requires the user to authenticate to fully
-     * unlock — Niko shows over the lock screen and is usable by voice without unlocking.
+     * Brings Niko to the front on a wake word.
+     *
+     * - **Unlocked, screen on (the common case):** open the app directly with [startActivity], and
+     *   show NO heads-up banner. Android normally blocks a background app from launching an activity
+     *   (so the user would just see a "Seni dinliyorum…" notification at the top); granting the
+     *   "display over other apps" permission exempts Niko, so the app opens straight away. When that
+     *   permission is missing we still post the full-screen-intent notification as a fallback, so the
+     *   wake word always reaches Niko — that is the banner the permission removes.
+     * - **Locked or screen off:** wake the screen with a brief wake lock and use the high-priority
+     *   full-screen-intent notification (the alarm/call pattern) to show Niko over the lock screen.
+     *   A secure keyguard (PIN/biometric) still needs authentication to fully unlock; Niko shows over
+     *   the lock screen and is usable by voice without unlocking.
      */
     private fun wakeScreenAndLaunch() {
-        acquireScreenWake()
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -239,6 +247,28 @@ class WakeWordService : Service() {
             )
             putExtra(MainActivity.EXTRA_FROM_WAKE_WORD, true)
         }
+
+        val keyguard = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
+        val power = getSystemService(POWER_SERVICE) as? PowerManager
+        val locked = keyguard?.isKeyguardLocked == true
+        val screenOn = power?.isInteractive != false
+        val canLaunchDirectly = runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)
+
+        if (locked || !screenOn) {
+            // Lock screen / screen off: light the screen and show over the keyguard.
+            acquireScreenWake()
+            postWakeNotification(intent)
+            runCatching { startActivity(intent) }
+        } else {
+            // Unlocked and awake: open directly; only fall back to the banner if we can't (no overlay).
+            runCatching { startActivity(intent) }
+            if (!canLaunchDirectly) postWakeNotification(intent)
+        }
+    }
+
+    /** High-priority full-screen-intent notification — the reliable way to surface an activity from
+     *  a service when a direct launch is not permitted (locked, or no "display over other apps"). */
+    private fun postWakeNotification(intent: Intent) {
         val pending = PendingIntent.getActivity(
             this,
             1,
@@ -263,8 +293,6 @@ class WakeWordService : Service() {
                 androidx.core.app.NotificationManagerCompat.from(this).notify(WAKE_TRIGGER_NOTIF_ID, notification)
             }
         }
-        // Direct launch too — succeeds when already unlocked / app in foreground.
-        runCatching { startActivity(intent) }
     }
 
     /** Briefly turns the screen on. FULL_WAKE_LOCK is deprecated but still the reliable way to

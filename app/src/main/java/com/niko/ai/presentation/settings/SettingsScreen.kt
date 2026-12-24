@@ -237,6 +237,39 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (settings.wakeWordEnabled) {
+                val canOverlay = runCatching {
+                    android.provider.Settings.canDrawOverlays(context)
+                }.getOrDefault(false)
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:${context.packageName}"),
+                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }) {
+                    Text(
+                        if (canOverlay) "Doğrudan açılış izni: verildi ✓"
+                        else "\"Hey Niko\" deyince uygulama doğrudan açılsın",
+                    )
+                }
+                Text(
+                    if (canOverlay) {
+                        "\"Hey Niko\" dediğinde (telefon açıkken) Niko doğrudan öne gelir; üstte " +
+                            "\"Seni dinliyorum\" bildirimi çıkmaz."
+                    } else {
+                        "Telefon kilidi açıkken Android, arka plandaki uygulamaların kendini öne " +
+                            "getirmesini engeller; bu yüzden şu an üstte \"Seni dinliyorum\" bildirimi " +
+                            "çıkıyor ve Niko'yu oradan açman gerekiyor. \"Diğer uygulamaların üzerinde " +
+                            "göster\" iznini verirsen Niko doğrudan açılır. Dokun → izni aç."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             // --- Privacy & about ---
             SectionTitle("Gizlilik")

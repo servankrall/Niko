@@ -13,6 +13,20 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
+    <!-- Lets "Hey Niko" bring Niko straight to the front when the phone is unlocked (Android blocks
+         background apps from launching an activity otherwise, so without this the user only sees a
+         heads-up notification). Special permission the user grants manually in system settings. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- See the user's installed apps that have a launcher icon, so Niko can open an app the user
+         names by voice ("Trendyol'u aç"). The launcher-intent query is the minimal, non-sensitive
+         way to do this on Android 11+ (no QUERY_ALL_PACKAGES). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <!-- Microphone is recommended, not required, so the app installs on mic-less devices. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

@@ -244,6 +244,10 @@ class OfflineCommandParser {
                     return OfflineCommand.OpenExternalApp(alias.target, alias.label)
                 }
             }
+            // Fall back to launching any installed app the user named ("Trendyol'u aç"). Kept
+            // conservative so ordinary sentences are not hijacked from the AI; the executor only
+            // reports success if Android actually launches an app, otherwise it says so honestly.
+            namedAppToOpen(raw, n)?.let { return OfflineCommand.OpenNamedApp(it) }
         }
 
         // --- Capabilities / help ---
@@ -269,6 +273,35 @@ class OfflineCommandParser {
         if (!Regex("\\d").containsMatchIn(n)) return false
         if (!Regex("[+\\-*/x×÷]").containsMatchIn(n)) return false
         return true
+    }
+
+    /** Words stripped when extracting an app name from an "open ..." utterance (normalized form). */
+    private val appOpenFillers = setOf(
+        "ac", "baslat", "goster", "niko", "hey", "lutfen", "bana", "su", "sunu", "suna",
+        "uygulama", "uygulamayi", "uygulamasi", "uygulamasini", "uygulamalari", "program", "programi",
+    )
+
+    /**
+     * Extracts an app name from an "open ..." utterance, or null when it is not confidently an
+     * app-open request (so ordinary sentences keep going to the AI). Confident when the user says
+     * "uygulama/program" explicitly, or in the short "<ad> aç" form (≤2 words). The returned name is
+     * resolved against the device's installed apps by the executor — a miss is reported honestly.
+     */
+    private fun namedAppToOpen(raw: String, n: String): String? {
+        val tokens = n.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return null
+        val hasAppWord = n.contains("uygulama") || n.contains("program")
+        val shortForm = tokens.size <= 2 && tokens.any { it == "ac" }
+        if (!hasAppWord && !shortForm) return null
+
+        val nameParts = raw.trim().split(Regex("\\s+")).filter { tok ->
+            val nn = tok.normalizeTr().trim('.', ',', '!', '?', '\'', '\u2019', '"')
+            nn.isNotEmpty() && nn !in appOpenFillers
+        }
+        val name = nameParts.joinToString(" ").trim().trim('.', ',', '!', '?')
+        if (name.length !in 2..40) return null
+        if (name.none { it.isLetterOrDigit() }) return null
+        return name
     }
 
     private fun extractNoteContent(raw: String): String {
