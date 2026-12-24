@@ -44,6 +44,7 @@ import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ProviderType
 import com.niko.ai.domain.model.ResponseLength
+import com.niko.ai.intelligence.providers.ProviderPresets
 import com.niko.ai.presentation.common.NikoScaffold
 import com.niko.ai.presentation.theme.NikoViolet
 import com.niko.ai.voice.VoiceLabeler
@@ -102,8 +103,9 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             // --- AI provider ---
             SectionTitle("Yapay Zekâ Sağlayıcısı")
             Text(
-                "Niko çevrimdışı temel komutları anahtar olmadan çalıştırır. Sohbet ve araştırma için bir " +
-                    "sağlayıcı seç. Ücretli bir servisi yalnızca sen açıkça yapılandırırsan kullanır.",
+                "Niko çevrimdışı temel komutları anahtar olmadan çalıştırır. Sohbet için bir sağlayıcı " +
+                    "seç. En kolayı: \"OpenAI-uyumlu\" seç, Groq hazır ayarına dokun ve ücretsiz anahtarını " +
+                    "yapıştır — sunucu kurmana gerek yok. Ücretli bir servisi yalnızca sen yapılandırırsan kullanır.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -126,14 +128,42 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                     )
                 }
                 ProviderType.OPENAI_COMPATIBLE -> {
-                    EditableSetting("API adresi", settings.openAiBaseUrl) { v -> vm.update { it.copy(openAiBaseUrl = v) } }
-                    EditableSetting("Model", settings.openAiModel) { v -> vm.update { it.copy(openAiModel = v) } }
+                    Text(
+                        "Hazır ayar seç, sonra yalnızca anahtarını yapıştır:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val activePreset = ProviderPresets.matching(settings.openAiBaseUrl)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProviderPresets.all.forEach { preset ->
+                            val selected = activePreset?.id == preset.id
+                            if (selected) {
+                                Button(onClick = {
+                                    vm.update { it.copy(openAiBaseUrl = preset.baseUrl, openAiModel = preset.defaultModel) }
+                                }) { Text(preset.label) }
+                            } else {
+                                TextButton(onClick = {
+                                    vm.update { it.copy(openAiBaseUrl = preset.baseUrl, openAiModel = preset.defaultModel) }
+                                }) { Text(preset.label) }
+                            }
+                        }
+                    }
+                    activePreset?.let { preset ->
+                        Text(
+                            preset.keyHintTr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     SecretField(
                         label = "API anahtarı",
                         saved = hasApiKey,
                         onSave = { vm.saveApiKey(it) },
                         onClear = { vm.clearApiKey() },
                     )
+                    // Advanced: the preset fills these, but power users can still edit them.
+                    EditableSetting("API adresi", settings.openAiBaseUrl) { v -> vm.update { it.copy(openAiBaseUrl = v) } }
+                    EditableSetting("Model", settings.openAiModel) { v -> vm.update { it.copy(openAiModel = v) } }
                 }
                 ProviderType.NONE -> Unit
             }
@@ -335,6 +365,6 @@ private fun lengthLabel(r: ResponseLength): String = when (r) {
 
 private fun providerLabel(pt: ProviderType): String = when (pt) {
     ProviderType.NONE -> "Yok (yalnızca çevrimdışı)"
-    ProviderType.NIKO_BACKEND -> "Niko Backend (önerilen)"
-    ProviderType.OPENAI_COMPATIBLE -> "OpenAI-uyumlu (kendi anahtarın)"
+    ProviderType.OPENAI_COMPATIBLE -> "OpenAI-uyumlu (kendi anahtarın · kolay)"
+    ProviderType.NIKO_BACKEND -> "Niko Backend (kendi sunucun · ileri düzey)"
 }

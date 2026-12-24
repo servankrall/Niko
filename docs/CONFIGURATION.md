@@ -40,11 +40,19 @@ still work.
 
 Two provider types are supported:
 
-1. **Niko backend** — point the app at your deployed FastAPI service (see
-   [AI_PROVIDERS.md](AI_PROVIDERS.md)). The AI key stays on the server.
-2. **OpenAI-compatible** — any endpoint that implements
-   `POST /v1/chat/completions` with SSE streaming (OpenAI, local LLM servers,
-   compatible gateways). You provide the base URL, model id, and API key.
+1. **OpenAI-compatible (easiest — no server to run)** — any endpoint that
+   implements `POST /v1/chat/completions` with SSE streaming (Groq, OpenAI,
+   OpenRouter, local LLM servers, compatible gateways). The screen offers
+   **one-tap presets** (Groq / OpenRouter / OpenAI): tap one to fill the base URL
+   and a starting model, then paste **your own** API key. The key is stored
+   encrypted in the Android Keystore, never in the APK.
+   - **Fastest free start:** choose *OpenAI-uyumlu* → tap **Groq** → get a free key
+     at `console.groq.com/keys` → paste it. That's the whole setup; no backend.
+   - Preset model ids (e.g. Groq's `llama-3.3-70b-versatile`) are just starting
+     points you can edit; providers rename models over time.
+2. **Niko backend (advanced — your own server)** — point the app at your deployed
+   FastAPI service (see [AI_PROVIDERS.md](AI_PROVIDERS.md)). The AI key stays on
+   the server, never on the phone. More private, but you must host the server.
 
 ### Smart Research Mode
 
