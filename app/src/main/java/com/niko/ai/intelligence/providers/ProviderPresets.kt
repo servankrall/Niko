@@ -23,8 +23,9 @@ object ProviderPresets {
         id = "groq",
         label = "Groq",
         baseUrl = "https://api.groq.com/openai/v1",
-        defaultModel = "llama-3.3-70b-versatile",
-        keyHintTr = "Ücretsiz başlangıç için iyi. Anahtarı console.groq.com/keys adresinden al.",
+        defaultModel = "openai/gpt-oss-20b",
+        keyHintTr = "Ücretsiz başlangıç için iyi. Anahtarı console.groq.com/keys adresinden al. " +
+            "Model hatası alırsan \"Modelleri getir\"e dokun ve listeden seç.",
     )
 
     val OPENROUTER = ProviderPreset(

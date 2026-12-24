@@ -99,6 +99,9 @@ class AppContainer(context: Context) {
     }
 
     val sseChatClient: SseChatClient by lazy { SseChatClient(okHttpClient, json) }
+    val modelCatalogClient: com.niko.ai.intelligence.providers.ModelCatalogClient by lazy {
+        com.niko.ai.intelligence.providers.ModelCatalogClient(okHttpClient)
+    }
     val providerFactory: ProviderFactory by lazy { ProviderFactory(secureStore, sseChatClient) }
 
     // --- Visual intelligence (4.0 §5): online vision via the same provider, offline OCR on-device ---

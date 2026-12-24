@@ -56,6 +56,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val hasApiKey by vm.hasApiKey.collectAsStateWithLifecycle()
     val hasBackendToken by vm.hasBackendToken.collectAsStateWithLifecycle()
+    val modelsUi by vm.models.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val micPermission = rememberPermissionState(android.Manifest.permission.RECORD_AUDIO)
 
@@ -161,6 +162,36 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                         onSave = { vm.saveApiKey(it) },
                         onClear = { vm.clearApiKey() },
                     )
+
+                    // Live model picker — fixes "model doesn't exist" when a provider renames/retires
+                    // ids (e.g. Groq dropping llama-3.3). Pulls the real list with the saved key.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { vm.fetchModels() }, enabled = !modelsUi.loading) {
+                            Text(if (modelsUi.loading) "Getiriliyor…" else "Modelleri getir")
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Seçili: ${settings.openAiModel.ifBlank { "—" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    modelsUi.message?.let { msg ->
+                        Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    modelsUi.models.forEach { modelId ->
+                        val selected = settings.openAiModel == modelId
+                        TextButton(
+                            onClick = { vm.selectModel(modelId) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                (if (selected) "✓ " else "") + modelId,
+                                color = if (selected) NikoViolet else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
                     // Advanced: the preset fills these, but power users can still edit them.
                     EditableSetting("API adresi", settings.openAiBaseUrl) { v -> vm.update { it.copy(openAiBaseUrl = v) } }
                     EditableSetting("Model", settings.openAiModel) { v -> vm.update { it.copy(openAiModel = v) } }

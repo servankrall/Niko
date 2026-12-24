@@ -48,8 +48,10 @@ Two provider types are supported:
    encrypted in the Android Keystore, never in the APK.
    - **Fastest free start:** choose *OpenAI-uyumlu* → tap **Groq** → get a free key
      at `console.groq.com/keys` → paste it. That's the whole setup; no backend.
-   - Preset model ids (e.g. Groq's `llama-3.3-70b-versatile`) are just starting
-     points you can edit; providers rename models over time.
+   - Preset model ids are just starting points; providers rename/retire models
+     over time (Groq, for example, dropped `llama-3.3-70b-versatile`). If chat
+     reports "model does not exist", tap **"Modelleri getir"** to pull the
+     provider's current list with your key and tap a model that actually exists.
 2. **Niko backend (advanced — your own server)** — point the app at your deployed
    FastAPI service (see [AI_PROVIDERS.md](AI_PROVIDERS.md)). The AI key stays on
    the server, never on the phone. More private, but you must host the server.
