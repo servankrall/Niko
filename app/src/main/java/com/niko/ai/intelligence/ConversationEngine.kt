@@ -17,6 +17,7 @@ import com.niko.ai.intelligence.context.TimeOfDay
 import com.niko.ai.intelligence.providers.ProviderFactory
 import com.niko.ai.intelligence.providers.ProviderResolution
 import com.niko.ai.intelligence.providers.ProviderUnavailable
+import com.niko.ai.intelligence.providers.ReasoningPolicy
 import com.niko.ai.offline.OfflineCommandExecutor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -86,12 +87,16 @@ class ConversationEngine(
                     addAll(history.takeLast(10))
                     add(ChatMessage(Role.USER, input))
                 }
+                // Reasoning models (e.g. gpt-oss) need the budget raised and reasoning kept low, or
+                // they spend it all thinking and return an empty answer.
+                val baseTokens = maxTokensFor(settings.responseLength)
                 val request = AiChatRequest(
                     messages = messages,
                     model = settings.openAiModel,
                     temperature = temperatureFor(settings.personality),
-                    maxTokens = maxTokensFor(settings.responseLength),
+                    maxTokens = ReasoningPolicy.adjustedMaxTokens(settings.openAiModel, baseTokens),
                     stream = true,
+                    reasoningEffort = ReasoningPolicy.effortFor(settings.openAiModel),
                 )
 
                 var finished = false
@@ -102,7 +107,13 @@ class ConversationEngine(
                             finished = true
                             val text = event.fullText.trim()
                             if (text.isEmpty()) {
-                                emit(EngineEvent.Failure("Yapay zekâdan boş bir yanıt geldi."))
+                                emit(
+                                    EngineEvent.Failure(
+                                        "Model boş bir yanıt verdi. Ayarlar > Yapay Zekâ > " +
+                                            "\"Modelleri getir\" ile başka bir model (ör. gpt-oss-120b) " +
+                                            "seçmeyi dene.",
+                                    ),
+                                )
                             } else {
                                 emit(EngineEvent.Final(text, ResponseSource.ONLINE))
                             }

@@ -8,8 +8,11 @@ data class ChatRequestDto(
     val model: String,
     val messages: List<ChatMsgDto>,
     val temperature: Double = 0.7,
-    @SerialName("max_tokens") val maxTokens: Int = 700,
+    @SerialName("max_tokens") val maxTokens: Int = 1024,
     val stream: Boolean = true,
+    // Reasoning models (Groq gpt-oss) burn the token budget on hidden reasoning unless told to keep
+    // it low; sent only for those models, omitted otherwise (Json.explicitNulls = false).
+    @SerialName("reasoning_effort") val reasoningEffort: String? = null,
 )
 
 @Serializable

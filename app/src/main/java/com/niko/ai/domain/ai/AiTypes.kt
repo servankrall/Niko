@@ -10,8 +10,14 @@ data class AiChatRequest(
     val messages: List<ChatMessage>,
     val model: String,
     val temperature: Float = 0.7f,
-    val maxTokens: Int = 700,
+    val maxTokens: Int = 1024,
     val stream: Boolean = true,
+    /**
+     * For reasoning models (e.g. Groq's gpt-oss): "low" keeps most of the token budget for the
+     * actual answer instead of hidden chain-of-thought. Null for models that don't support it, and
+     * then omitted from the request entirely.
+     */
+    val reasoningEffort: String? = null,
 )
 
 data class Usage(

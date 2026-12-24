@@ -76,6 +76,9 @@ class AppContainer(context: Context) {
             ignoreUnknownKeys = true
             isLenient = true
             encodeDefaults = true
+            // Omit null fields from requests, so optional params (e.g. reasoning_effort) are only
+            // sent when set — a null would otherwise be rejected by strict providers like OpenAI.
+            explicitNulls = false
         }
     }
 

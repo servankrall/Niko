@@ -63,6 +63,7 @@ object NikoPersona {
             append("- $lengthLine\n")
             append("- $userLine\n")
             append("\nNasıl yanıt verirsin (çok önemli):\n")
+            append("- Her zaman dilbilgisi doğru, tam ve akıcı Türkçe cümleler kur; yarım ya da bozuk cümle bırakma.\n")
             append("- Kullanıcının SORDUĞU şeye doğrudan ve konuyla ilgili yanıt ver; konuyu değiştirme.\n")
             append("- Sorulmayan konularda (coğrafya, kültür, tarih vb.) kendiliğinden bilgi verme, cevabı şişirme.\n")
             append("- Soruyu anlamadıysan alakasız bir cevap verme; kısaca ne demek istediğini sor.\n")

@@ -37,6 +37,7 @@ class SseChatClient(
             temperature = request.temperature.toDouble(),
             maxTokens = request.maxTokens,
             stream = true,
+            reasoningEffort = request.reasoningEffort,
         )
         val body = json.encodeToString(ChatRequestDto.serializer(), dto)
             .toRequestBody("application/json; charset=utf-8".toMediaType())
