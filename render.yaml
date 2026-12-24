@@ -1,0 +1,28 @@
+# One-click Render.com Blueprint for the Niko backend (lives in backend/).
+# Deploy: https://render.com/deploy?repo=https://github.com/servankrall/Niko
+#
+# Render reads this file from the repo ROOT; rootDir points it at backend/ where the
+# FastAPI app lives. Free plan. The two secrets are sync:false, so Render asks you to
+# type them during setup instead of storing them in git.
+#
+# Defaults below use Groq's free OpenAI-compatible endpoint. Change OPENAI_BASE_URL /
+# DEFAULT_MODEL in the Render dashboard for a different provider.
+services:
+  - type: web
+    name: niko-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: OPENAI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: DEFAULT_MODEL
+        value: openai/gpt-oss-20b
+      - key: OPENAI_API_KEY
+        sync: false   # paste your Groq key (console.groq.com/keys) when Render asks
+      - key: NIKO_APP_TOKEN
+        sync: false   # make up a long password; put the same value in the app
+      - key: RATE_LIMIT_PER_MIN
+        value: "30"

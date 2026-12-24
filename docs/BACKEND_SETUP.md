@@ -12,7 +12,30 @@ Render.com ile kurulum var; başka bir host da (Railway, Fly.io, kendi VPS'in) o
 
 ---
 
-## A) Render.com ile (ücretsiz, en kolay sunucu yolu)
+## A) Render — TEK TIK (Blueprint, en kolay)
+
+Repo kökünde bir `render.yaml` var; Render her şeyi ondan okur, sen sadece anahtarı
+yazarsın.
+
+1. Önce Groq anahtarını al: **console.groq.com/keys** → "Create API Key" → kopyala.
+2. Şu linke tıkla: **https://render.com/deploy?repo=https://github.com/servankrall/Niko**
+3. Render'a GitHub ile giriş yap; sorarsa `servankrall/Niko` deposuna erişim ver.
+   (Depo gizliyse bu adım şart; Render'ın depoyu görmesi için gerekli.)
+4. Render blueprint'i okur ve iki şey sorar:
+   - **OPENAI_API_KEY** → az önce kopyaladığın Groq anahtarını yapıştır.
+   - **NIKO_APP_TOKEN** → uzun, uydurma bir parola yaz (ör. `niko-9f3k2x...`). Aynısını
+     birazdan uygulamaya gireceksin. (Boş bırakabilirsin ama bırakma — aşağıdaki güvenlik
+     notuna bak.)
+5. **Apply / Deploy** → birkaç dakika sürer. Bitince servisin adresi çıkar:
+   `https://niko-backend-XXXX.onrender.com`.
+6. Test: tarayıcıda `…onrender.com/health` → `{"status":"ok", ...}` görmelisin.
+
+Sonra doğrudan **"Uygulama tarafında"** (aşağıda) adımlarına geç. Blueprint bir sebeple
+çalışmazsa, aynı işi elle yapan **(B)** bölümünü kullan.
+
+---
+
+## B) Render.com ile (elle web service kurulumu)
 
 Gereken: bir GitHub hesabı (repo zaten sende: `servankrall/Niko`) ve bir Groq/OpenAI
 API anahtarı.
@@ -48,7 +71,7 @@ API anahtarı.
 
 ---
 
-## B) Docker ile (Railway, Fly.io, kendi sunucun)
+## C) Docker ile (Railway, Fly.io, kendi sunucun)
 
 `backend/Dockerfile` hazır. Herhangi bir Docker destekleyen hosta şu şekilde kurarsın:
 - **Root Directory / build context:** `backend`
