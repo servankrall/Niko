@@ -14,11 +14,18 @@ import com.niko.ai.domain.repository.ProjectRepository
 import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
 import com.niko.ai.intelligence.PersonaProfile
+import com.niko.ai.offline.tools.DateCalc
+import com.niko.ai.offline.tools.PasswordGenerator
+import com.niko.ai.offline.tools.RandomPlay
+import com.niko.ai.offline.tools.UnitConverter
 import com.niko.ai.tools.AndroidTools
 import com.niko.ai.tools.ToolRegistry
 import com.niko.ai.background.ReminderScheduler
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
+import kotlin.random.asKotlinRandom
 
 /** Executes parsed [OfflineCommand]s against real device tools and local storage. */
 class OfflineCommandExecutor(
@@ -281,6 +288,60 @@ class OfflineCommandExecutor(
             CommandResult(text)
         }
 
+        is OfflineCommand.ConvertUnit -> {
+            val result = UnitConverter.convert(command.value, command.from, command.to)
+            if (result == null) {
+                CommandResult("Bu iki birimi birbirine çeviremiyorum.", success = false)
+            } else {
+                CommandResult("${formatNumber(command.value)} ${command.from} = ${formatNumber(result)} ${command.to}")
+            }
+        }
+
+        is OfflineCommand.RollDice -> {
+            val rolls = RandomPlay.rollDice(command.count, command.sides, secureRandom())
+            val text = if (rolls.size == 1) {
+                "🎲 ${rolls.first()}"
+            } else {
+                "🎲 ${rolls.joinToString(", ")} — toplam ${rolls.sum()}"
+            }
+            CommandResult(text)
+        }
+
+        OfflineCommand.FlipCoin ->
+            CommandResult(if (RandomPlay.flipCoin(secureRandom())) "Yazı geldi. 🪙" else "Tura geldi. 🪙")
+
+        is OfflineCommand.PickNumber -> {
+            val x = RandomPlay.pickNumber(command.min, command.max, secureRandom())
+            CommandResult("${minOf(command.min, command.max)} ile ${maxOf(command.min, command.max)} arası: $x")
+        }
+
+        is OfflineCommand.ChooseFrom -> {
+            val pick = RandomPlay.chooseFrom(command.options, secureRandom())
+            if (pick == null) {
+                CommandResult("Seçecek bir şey bulamadım.", success = false)
+            } else {
+                CommandResult("Seçtim: $pick")
+            }
+        }
+
+        is OfflineCommand.DaysUntilDate -> {
+            when (val days = DateCalc.daysUntilNext(LocalDate.now(), command.month, command.day)) {
+                null -> CommandResult("Bu tarihi anlayamadım.", success = false)
+                0L -> CommandResult("${command.label} bugün! 🎉")
+                else -> CommandResult("${command.label} için $days gün kaldı.")
+            }
+        }
+
+        is OfflineCommand.DateAfterDays -> {
+            val date = DateCalc.dateAfter(LocalDate.now(), command.days)
+            CommandResult("${command.days} gün sonra: ${DateCalc.formatTr(date)}")
+        }
+
+        is OfflineCommand.GeneratePassword -> {
+            val pw = PasswordGenerator.generate(command.length, command.symbols, secureRandom())
+            CommandResult("İşte güçlü bir şifre:\n$pw\n\nBunu güvenli bir yere kaydet; ekranda bırakma.")
+        }
+
         OfflineCommand.Capabilities -> CommandResult(CAPABILITIES_TR, source = ResponseSource.OFFLINE)
 
         is OfflineCommand.SetPreference -> {
@@ -340,11 +401,17 @@ class OfflineCommandExecutor(
         return String.format(TURKISH, "%.4f", value).trimEnd('0').trimEnd(',')
     }
 
+    /** Cryptographically strong randomness for dice/coin/number/password. */
+    private fun secureRandom() = SecureRandom().asKotlinRandom()
+
     companion object {
         private const val CAPABILITIES_TR =
             "İnternet olmadan da şunları yapabilirim: saati ve tarihi söylerim, hesap yaparım, " +
-                "hatırlatıcı kurarım, notlarını ve projelerini saklarım, pil/depolama/bağlantı " +
-                "durumunu söylerim, feneri açıp kapatırım ve uygulamaları açarım. İnternet varken " +
-                "yapay zekâ ile sohbet eder, araştırma yapar ve daha fazlasını yaparım."
+                "birim çeviririm (5 km kaç mil, 100 santigrat kaç fahrenheit), zar atar / yazı tura " +
+                "atarım, rastgele sayı tutarım, aralarından seçerim, bir tarihe kaç gün kaldığını " +
+                "hesaplarım, güçlü şifre üretirim, hatırlatıcı kurarım, notlarını ve projelerini " +
+                "saklarım, pil/depolama/bağlantı durumunu söylerim, feneri açıp kapatırım ve " +
+                "uygulamaları açarım. İnternet varken yapay zekâ ile sohbet eder, araştırma yapar " +
+                "ve daha fazlasını yaparım."
     }
 }

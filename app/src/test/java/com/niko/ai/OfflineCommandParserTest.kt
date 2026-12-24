@@ -6,6 +6,7 @@ import com.niko.ai.offline.AppTarget
 import com.niko.ai.offline.OfflineCommand
 import com.niko.ai.offline.OfflineCommandParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +51,68 @@ class OfflineCommandParserTest {
     fun ordinarySentenceWithAcSubstringIsNotAppLaunch() {
         // "acıktım" contains "ac" but is not an app-open request -> must stay null for the AI.
         assertNull(parser.parse("çok acıktım"))
+    }
+
+    // --- Offline utilities ---
+
+    @Test
+    fun convertsUnits() {
+        val cmd = parser.parse("5 km kaç mil")
+        assertTrue(cmd is OfflineCommand.ConvertUnit)
+        cmd as OfflineCommand.ConvertUnit
+        assertEquals("km", cmd.from)
+        assertEquals("mil", cmd.to)
+        assertEquals(5.0, cmd.value, 0.0)
+    }
+
+    @Test
+    fun rollsDice() {
+        assertTrue(parser.parse("zar at") is OfflineCommand.RollDice)
+        assertTrue(parser.parse("2 zar at") is OfflineCommand.RollDice)
+    }
+
+    @Test
+    fun pazarGunuDoesNotRollDice() {
+        // Token-based guard: "pazar"/"hatırlat" must not be read as "zar"/"at".
+        assertFalse(parser.parse("pazar günü beni hatırlat") is OfflineCommand.RollDice)
+    }
+
+    @Test
+    fun flipsCoin() {
+        assertTrue(parser.parse("yazı tura at") is OfflineCommand.FlipCoin)
+    }
+
+    @Test
+    fun picksRandomNumber() {
+        val cmd = parser.parse("1 ile 100 arası bir sayı tut")
+        assertTrue(cmd is OfflineCommand.PickNumber)
+        cmd as OfflineCommand.PickNumber
+        assertEquals(1, cmd.min)
+        assertEquals(100, cmd.max)
+    }
+
+    @Test
+    fun choosesFromList() {
+        val cmd = parser.parse("şunlardan seç: pizza, lahmacun, döner")
+        assertTrue(cmd is OfflineCommand.ChooseFrom)
+        assertEquals(3, (cmd as OfflineCommand.ChooseFrom).options.size)
+    }
+
+    @Test
+    fun daysUntilNewYear() {
+        assertTrue(parser.parse("yılbaşına kaç gün kaldı") is OfflineCommand.DaysUntilDate)
+    }
+
+    @Test
+    fun dateAfterDays() {
+        val cmd = parser.parse("15 gün sonra hangi gün")
+        assertTrue(cmd is OfflineCommand.DateAfterDays)
+        assertEquals(15L, (cmd as OfflineCommand.DateAfterDays).days)
+    }
+
+    @Test
+    fun generatesPassword() {
+        assertTrue(parser.parse("güçlü şifre üret") is OfflineCommand.GeneratePassword)
     }
 
     @Test

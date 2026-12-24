@@ -55,6 +55,24 @@ sealed interface OfflineCommand {
     /** "yeni proje: X" / "X projesi oluştur" — create a project. */
     data class CreateProject(val name: String) : OfflineCommand
     data class RememberNote(val content: String) : OfflineCommand
+
+    // --- Offline utilities (5.0): all computed on-device, no network or key needed ---
+    /** "5 km kaç mil", "100 santigrat kaç fahrenheit" — unit conversion. */
+    data class ConvertUnit(val value: Double, val from: String, val to: String) : OfflineCommand
+    /** "zar at", "2 zar at", "20 yüzlü zar at" — roll dice. */
+    data class RollDice(val count: Int, val sides: Int) : OfflineCommand
+    /** "yazı tura at" — flip a coin. */
+    data object FlipCoin : OfflineCommand
+    /** "1 ile 100 arası sayı tut", "rastgele sayı" — pick a random number in a range. */
+    data class PickNumber(val min: Int, val max: Int) : OfflineCommand
+    /** "şunlardan seç: a, b, c" — pick one of the given options at random. */
+    data class ChooseFrom(val options: List<String>) : OfflineCommand
+    /** "yılbaşına kaç gün", "3 Mart'a kaç gün" — days until a date. */
+    data class DaysUntilDate(val month: Int, val day: Int, val label: String) : OfflineCommand
+    /** "15 gün sonra hangi gün" — the date N days from today. */
+    data class DateAfterDays(val days: Long) : OfflineCommand
+    /** "güçlü şifre üret", "16 haneli parola oluştur" — generate a strong password. */
+    data class GeneratePassword(val length: Int, val symbols: Boolean) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

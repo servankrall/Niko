@@ -1,6 +1,8 @@
 package com.niko.ai.offline
 
 import com.niko.ai.core.normalizeTr
+import com.niko.ai.offline.tools.DateCalc
+import com.niko.ai.offline.tools.UnitConverter
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ResponseLength
 
@@ -207,6 +209,10 @@ class OfflineCommandParser {
             return OfflineCommand.OpenNotes
         }
 
+        // --- Offline utilities: unit convert, dice, coin, random, date math, password ---
+        // Placed before the generic date/time rules so "15 gün sonra" / "yılbaşına kaç gün" win.
+        parseUtility(raw, n)?.let { return it }
+
         // --- Date & time ---
         // Note: "gün" is a substring of "bugün", so we match a standalone "gun" word only,
         // otherwise "bugün nasılsın?" would be misread as a date query.
@@ -237,6 +243,9 @@ class OfflineCommandParser {
         }
         if (n.contains("baglanti") && n.contains("durum")) return OfflineCommand.NetworkQuery
 
+        // --- Offline utilities: unit convert, dice, coin, random, date math, password ---
+        parseUtility(raw, n)?.let { return it }
+
         // --- Open external app ---
         if (n.contains("ac") || n.contains("baslat") || n.contains("goster")) {
             for (alias in appAliases) {
@@ -266,6 +275,121 @@ class OfflineCommandParser {
         }
 
         return null
+    }
+
+    /**
+     * Tries the offline-utility commands (unit convert, dice, coin, random number, date math,
+     * password). Conservative and token-based so everyday sentences are not hijacked; returns null
+     * when nothing matches, letting the rest of the parser (and finally the AI) handle the input.
+     */
+    private fun parseUtility(raw: String, n: String): OfflineCommand? {
+        val toks = n.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+
+        // Password generator
+        if ((n.contains("sifre") || n.contains("parola")) &&
+            (n.contains("uret") || n.contains("olustur") || n.contains("yap") ||
+                n.contains("ver") || n.contains("getir"))
+        ) {
+            val len = firstNumber(n)?.toInt() ?: 16
+            val symbols = !(n.contains("sembolsuz") || n.contains("simgesiz") || n.contains("sade"))
+            return OfflineCommand.GeneratePassword(len, symbols)
+        }
+
+        // Coin flip
+        if (n.contains("yazi tura") || (toks.contains("tura") && toks.contains("at")) ||
+            (toks.contains("para") && toks.contains("at"))
+        ) {
+            return OfflineCommand.FlipCoin
+        }
+
+        // Dice (token-based so "pazar"/"nazar"/"hatırlat" never trigger it)
+        if (toks.contains("zar") && (toks.contains("at") || toks.contains("atar") || toks.contains("atsana"))) {
+            val numbers = allNumbers(n).map { it.toInt() }
+            return if (n.contains("yuzlu")) {
+                OfflineCommand.RollDice(1, numbers.firstOrNull() ?: 6)
+            } else {
+                OfflineCommand.RollDice(numbers.firstOrNull() ?: 1, 6)
+            }
+        }
+
+        // Choose one of several options (requires an explicit "seç")
+        if (toks.contains("sec") || toks.contains("secer")) {
+            val options = extractChoices(raw)
+            if (options.size >= 2) return OfflineCommand.ChooseFrom(options)
+        }
+
+        // Random number in a range
+        if (toks.contains("sayi") &&
+            (n.contains("tut") || n.contains("soyle") || n.contains("rastgele") || n.contains("rasgele"))
+        ) {
+            val nums = allNumbers(n).map { it.toInt() }
+            return when {
+                nums.size >= 2 -> OfflineCommand.PickNumber(nums[0], nums[1])
+                nums.size == 1 -> OfflineCommand.PickNumber(1, nums[0])
+                else -> OfflineCommand.PickNumber(1, 100)
+            }
+        }
+
+        // Date math — not when it's actually a reminder ("... hatırlat")
+        if (!n.contains("hatirlat")) {
+            Regex("(\\d+)\\s*gun sonra").find(n)?.let {
+                return OfflineCommand.DateAfterDays(it.groupValues[1].toLong())
+            }
+            if (n.contains("yarin") && (n.contains("hangi gun") || n.contains("ne gun") || n.contains("gunlerden"))) {
+                return OfflineCommand.DateAfterDays(1)
+            }
+            if (n.contains("kac gun")) {
+                if (n.contains("yilbasi") || n.contains("yeni yil")) {
+                    return OfflineCommand.DaysUntilDate(1, 1, "yılbaşı")
+                }
+                val day = firstNumber(n)?.toInt()
+                val month = monthTokenIn(toks)?.let { DateCalc.monthFromTr(it) }
+                if (day != null && month != null && day in 1..31) {
+                    return OfflineCommand.DaysUntilDate(month, day, "$day ${DateCalc.MONTHS_TR[month - 1]}")
+                }
+            }
+        }
+
+        // Unit conversion: "<sayı> <birim> kaç <birim>"
+        if (toks.contains("kac")) parseUnitConversion(toks)?.let { return it }
+
+        return null
+    }
+
+    private fun firstNumber(n: String): Double? =
+        Regex("-?\\d+([.,]\\d+)?").find(n)?.value?.replace(',', '.')?.toDoubleOrNull()
+
+    private fun allNumbers(n: String): List<Double> =
+        Regex("\\d+([.,]\\d+)?").findAll(n).map { it.value.replace(',', '.').toDouble() }.toList()
+
+    private fun monthTokenIn(toks: List<String>): String? {
+        val names = setOf(
+            "ocak", "subat", "mart", "nisan", "mayis", "haziran",
+            "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik",
+        )
+        return toks.firstOrNull { it in names }
+    }
+
+    private fun parseUnitConversion(toks: List<String>): OfflineCommand.ConvertUnit? {
+        val kacIdx = toks.indexOf("kac")
+        if (kacIdx <= 0) return null
+        val before = toks.take(kacIdx)
+        val after = toks.drop(kacIdx + 1)
+        val value = before.mapNotNull { it.replace(',', '.').toDoubleOrNull() }.firstOrNull() ?: return null
+        val from = before.lastOrNull { UnitConverter.knows(it) } ?: return null
+        val to = after.firstOrNull { UnitConverter.knows(it) } ?: return null
+        return OfflineCommand.ConvertUnit(value, from, to)
+    }
+
+    private fun extractChoices(raw: String): List<String> {
+        val body = if (raw.contains(':')) raw.substringAfter(':') else raw
+        val cleaned = body
+            .replace(Regex("(?i)seçer misin|seçer|seç|sec|niko|şunlardan|sunlardan|bunlardan|hangisi|birini"), " ")
+            .replace(Regex("(?i)\\bveya\\b|\\bya da\\b|\\byoksa\\b"), ",")
+            .replace(Regex("(?i)\\s+m[ıiuü](?=\\s|$)"), ",")
+        return cleaned.split(',')
+            .map { it.trim().trim('?', '.', '!', ';') }
+            .filter { it.isNotBlank() }
     }
 
     private fun looksLikeMath(n: String): Boolean {
