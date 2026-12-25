@@ -30,6 +30,7 @@ import com.google.accompanist.permissions.rememberPermissionState
 import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.presentation.NikoNavHost
 import com.niko.ai.presentation.theme.NikoTheme
+import com.niko.ai.overlay.OverlayController
 import com.niko.ai.voice.WakeWordController
 import kotlinx.coroutines.launch
 
@@ -45,6 +46,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val current = container.settingsRepository.current()
             if (current.wakeWordEnabled) WakeWordController.start(this@MainActivity)
+            // Same for the floating bubble: start it from the foreground when enabled.
+            if (current.overlayEnabled) OverlayController.start(this@MainActivity)
         }
 
         setContent {

@@ -152,6 +152,8 @@ sealed interface OfflineCommand {
     data class CopyText(val text: String) : OfflineCommand
     /** "yarın 15:00'te toplantı ekle" — open the calendar editor prefilled. */
     data class AddCalendarEvent(val title: String, val beginMillis: Long, val endMillis: Long) : OfflineCommand
+    /** "ana ekrana dön", "geri git", "ekranı kilitle" — a bounded system action via accessibility. */
+    data class GlobalAction(val kind: com.niko.ai.accessibility.GlobalActionKind) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

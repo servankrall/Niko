@@ -39,6 +39,7 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
             prefs[K.personality] = next.personality.name
             prefs[K.forceDark] = next.forceDark
             prefs[K.wakeWord] = next.wakeWordEnabled
+            prefs[K.overlay] = next.overlayEnabled
             prefs[K.offlineOnly] = next.offlineOnly
             prefs[K.providerType] = next.providerType.name
             prefs[K.backendBaseUrl] = next.backendBaseUrl
@@ -62,6 +63,7 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
                 ?: defaults.personality,
             forceDark = this[K.forceDark] ?: defaults.forceDark,
             wakeWordEnabled = this[K.wakeWord] ?: defaults.wakeWordEnabled,
+            overlayEnabled = this[K.overlay] ?: defaults.overlayEnabled,
             offlineOnly = this[K.offlineOnly] ?: defaults.offlineOnly,
             providerType = this[K.providerType]?.let { runCatching { ProviderType.valueOf(it) }.getOrNull() }
                 ?: defaults.providerType,
@@ -82,6 +84,7 @@ class SettingsRepositoryImpl(context: Context) : SettingsRepository {
         val personality = stringPreferencesKey("personality")
         val forceDark = booleanPreferencesKey("force_dark")
         val wakeWord = booleanPreferencesKey("wake_word")
+        val overlay = booleanPreferencesKey("overlay_enabled")
         val offlineOnly = booleanPreferencesKey("offline_only")
         val providerType = stringPreferencesKey("provider_type")
         val backendBaseUrl = stringPreferencesKey("backend_base_url")

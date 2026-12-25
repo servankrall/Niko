@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Niko</string>
+    <string name="accessibility_description">Niko\'nun telefonu yönetmesini sağlar: ana ekrana dön, geri git, son uygulamalar, bildirimleri/hızlı ayarları aç, ekranı kilitle, ekran görüntüsü al. Niko ekrandaki içeriği OKUMAZ; yalnızca bu sistem düğmelerine senin yerine basar.</string>
 </resources>

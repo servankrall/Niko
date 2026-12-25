@@ -20,6 +20,7 @@ data class NikoSettings(
     val personality: Personality = Personality.WITTY,
     val forceDark: Boolean = true,
     val wakeWordEnabled: Boolean = true,
+    val overlayEnabled: Boolean = false,
     val offlineOnly: Boolean = false,
     val providerType: ProviderType = ProviderType.NONE,
     val backendBaseUrl: String = "",

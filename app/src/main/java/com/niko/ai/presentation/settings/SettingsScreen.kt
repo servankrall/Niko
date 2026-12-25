@@ -44,7 +44,9 @@ import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ProviderType
 import com.niko.ai.domain.model.ResponseLength
+import com.niko.ai.accessibility.AccessibilityController
 import com.niko.ai.intelligence.providers.ProviderPresets
+import com.niko.ai.overlay.OverlayController
 import com.niko.ai.presentation.common.NikoScaffold
 import com.niko.ai.presentation.theme.NikoViolet
 import com.niko.ai.voice.VoiceLabeler
@@ -289,6 +291,61 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 "Bu izinleri verirsen Niko aramayı doğrudan başlatır ve SMS'i dokunmadan gönderir. " +
                     "Vermezsen güvenli şekilde arama ekranını ve mesaj taslağını açar (tek dokunuş). " +
                     "İsimle arama/mesaj için rehber izni gerekir; numara söylersen izinsiz de çalışır.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            // --- Floating bubble ---
+            SectionTitle("Yüzen Niko (ekranda balon)")
+            val canOverlayNow = runCatching { android.provider.Settings.canDrawOverlays(context) }.getOrDefault(false)
+            SwitchRow("Ekranda yüzen Niko balonu", settings.overlayEnabled) { wanted ->
+                vm.update { it.copy(overlayEnabled = wanted) }
+                if (wanted) {
+                    if (canOverlayNow) {
+                        OverlayController.start(context)
+                    } else {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:${context.packageName}"),
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }
+                } else {
+                    OverlayController.stop(context)
+                }
+            }
+            LaunchedEffect(settings.overlayEnabled, canOverlayNow) {
+                OverlayController.reconcile(context, settings.overlayEnabled)
+            }
+            if (settings.overlayEnabled && !canOverlayNow) {
+                Text(
+                    "\"Diğer uygulamaların üzerinde göster\" izni gerekiyor. İzni verince balon görünür.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Text(
+                "Her zaman sağ altta küçük bir Niko balonu durur; sürükleyip istediğin yere taşıyabilirsin. " +
+                    "Balona dokununca Niko açılır ve seni dinlemeye başlar; Niko dinlerken/konuşurken balon " +
+                    "renk değiştirip vurgulanır. Kapatmak için bu anahtarı kapat.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            // --- Whole-phone control ---
+            SectionTitle("Telefonu yönet (Erişilebilirlik)")
+            val a11yOn = AccessibilityController.isEnabled(context)
+            TextButton(onClick = { AccessibilityController.openSettings(context) }) {
+                Text(if (a11yOn) "Telefon yönetimi: açık ✓" else "Erişilebilirlik iznini aç")
+            }
+            Text(
+                "Açınca Niko telefonu yönetebilir: \"ana ekrana dön\", \"geri git\", \"son uygulamalar\", " +
+                    "\"bildirimleri aç\", \"hızlı ayarlar\", \"ekranı kilitle\", \"ekran görüntüsü al\". " +
+                    "Niko ekrandaki içeriği OKUMAZ; yalnızca bu sistem düğmelerine senin yerine basar. " +
+                    "Dokun → sistem Erişilebilirlik ekranında Niko'yu aç.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

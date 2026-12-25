@@ -50,11 +50,23 @@ class NikoApplication : Application() {
                 setShowBadge(false)
             },
         )
+        // Low-importance channel for the floating bubble's required foreground-service notification.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                OVERLAY_CHANNEL,
+                "Yüzen Niko",
+                NotificationManager.IMPORTANCE_MIN,
+            ).apply {
+                description = "Ekranda yüzen Niko balonu açıkken gösterilir"
+                setShowBadge(false)
+            },
+        )
     }
 
     companion object {
         const val REMINDER_CHANNEL = "niko_reminders"
         const val WAKE_WORD_CHANNEL = "niko_wakeword"
         const val WAKE_TRIGGER_CHANNEL = "niko_wake_trigger"
+        const val OVERLAY_CHANNEL = "niko_overlay"
     }
 }

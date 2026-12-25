@@ -1,5 +1,6 @@
 package com.niko.ai.offline
 
+import com.niko.ai.accessibility.GlobalActionKind
 import com.niko.ai.core.normalizeTr
 import com.niko.ai.offline.tools.DateCalc
 import com.niko.ai.offline.tools.NumberFun
@@ -525,6 +526,31 @@ class OfflineCommandParser {
      */
     private fun parseAction(raw: String, n: String): OfflineCommand? {
         val toks = n.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+
+        // Whole-phone control via the accessibility global-action API (bounded, opt-in). Placed first
+        // so "geri git" / "ana ekrana git" are system actions, not navigation.
+        run {
+            val ga = when {
+                n.contains("ana ekran") || n.contains("ana sayfa") || n.contains("ev ekran") ||
+                    n == "home" -> GlobalActionKind.HOME
+                toks.contains("geri") &&
+                    (n == "geri" || n.contains("geri git") || n.contains("geri don") || n.contains("geriye")) ->
+                    GlobalActionKind.BACK
+                n.contains("son uygulama") || n.contains("son kullanilan uygulama") ||
+                    n.contains("acik uygulama") || n.contains("recents") -> GlobalActionKind.RECENTS
+                n.contains("bildirim") &&
+                    (n.contains("ac") || n.contains("goster") || n.contains("indir") || n.contains("cek")) ->
+                    GlobalActionKind.NOTIFICATIONS
+                n.contains("hizli ayar") || n.contains("kisayol paneli") -> GlobalActionKind.QUICK_SETTINGS
+                n.contains("ekrani kilitle") || n.contains("ekran kilit") ||
+                    n.contains("telefonu kilitle") || n.contains("kilitle") -> GlobalActionKind.LOCK_SCREEN
+                n.contains("ekran goruntusu") || n.contains("ekran resmi") || n.contains("screenshot") ->
+                    GlobalActionKind.SCREENSHOT
+                n.contains("guc menu") || n.contains("kapatma menu") -> GlobalActionKind.POWER_DIALOG
+                else -> null
+            }
+            if (ga != null) return OfflineCommand.GlobalAction(ga)
+        }
 
         // Timer: "10 dakika sayaç/zamanlayıcı kur"
         if (n.contains("sayac") || n.contains("zamanlayici") ||

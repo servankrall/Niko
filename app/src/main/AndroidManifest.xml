@@ -9,6 +9,8 @@
     <!-- Optional, opt-in "Hey Niko" wake word runs as a microphone foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Floating Niko bubble runs as a special-use foreground service (overlay over other apps). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Wake the screen and show Niko over the lock screen when "Hey Niko" is heard (5.0). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -172,6 +174,32 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- Floating Niko bubble (overlay over other apps). Opt-in; needs SYSTEM_ALERT_WINDOW. -->
+        <service
+            android:name=".overlay.OverlayService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating assistant bubble the user can tap to talk to Niko" />
+        </service>
+
+        <!-- Whole-phone control via bounded accessibility global actions. Opt-in in system settings.
+             Does not read screen content (see accessibility_service_config.xml). -->
+        <service
+            android:name=".accessibility.NikoAccessibilityService"
+            android:enabled="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
 
         <receiver
             android:name=".background.BootReceiver"

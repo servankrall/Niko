@@ -16,6 +16,8 @@ object ToolRegistry {
         // Real device actions (5.0)
         SET_TIMER, MAKE_CALL, SEND_SMS, SEND_WHATSAPP, COMPOSE_EMAIL, SHARE_TEXT,
         OPEN_URL, WEB_SEARCH, NAVIGATE, SET_VOLUME, OPEN_SETTING, COPY_TEXT, ADD_CALENDAR_EVENT,
+        // Whole-phone control via the accessibility global-action API (bounded; opt-in).
+        GLOBAL_ACTION,
     }
 
     private val allowed: Set<ToolId> = ToolId.entries.toSet()
