@@ -20,6 +20,10 @@
     <!-- Resolve a contact's number when the user says "annemi ara". Dangerous permission the user
          grants at runtime; without it, Niko falls back honestly (asks for the number). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Optional hands-free calling/messaging: when the user grants these, Niko places the call
+         and sends the SMS directly; without them it falls back to opening the dialer/composer. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
 
     <!-- See the user's installed apps that have a launcher icon, so Niko can open an app the user
          names by voice ("Trendyol'u aç"). The launcher-intent query is the minimal, non-sensitive

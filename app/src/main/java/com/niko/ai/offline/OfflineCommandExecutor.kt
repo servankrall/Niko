@@ -511,18 +511,26 @@ class OfflineCommandExecutor(
         }
 
         is OfflineCommand.MakeCall -> {
+            val who = if (command.isNumber) command.target else "“${command.target}”"
             val number = if (command.isNumber) command.target else tools.lookupContactNumber(command.target)
             when {
-                number != null && tools.dial(number) ->
-                    CommandResult(if (command.isNumber) "Aranıyor: $number" else "“${command.target}” aranıyor…")
-                !command.isNumber && !tools.hasContactsPermission() ->
+                number == null && !tools.hasContactsPermission() ->
                     CommandResult(
-                        "Kişiyi bulmak için rehber iznine ihtiyacım var. Ayarlardan izin verebilir " +
+                        "Kişiyi bulmak için rehber iznine ihtiyacım var. Ayarlar'dan izin verebilir " +
                             "ya da numarayı söyleyebilirsin.",
                         success = false,
                     )
-                !command.isNumber ->
+                number == null ->
                     CommandResult("“${command.target}” adını rehberde bulamadım. Numarayı söyler misin?", success = false)
+                // Hands-free: place the call directly when the user granted CALL_PHONE.
+                tools.canPlaceCall() && tools.placeCall(number) ->
+                    CommandResult("$who aranıyor…")
+                // Otherwise open the dialer prefilled (one tap).
+                tools.dial(number) ->
+                    CommandResult(
+                        "$who için arama ekranını açtım — aramak için dokun. (Otomatik arama için " +
+                            "Ayarlar'dan arama iznini verebilirsin.)",
+                    )
                 else -> CommandResult("Aramayı başlatamadım.", success = false)
             }
         }
@@ -533,12 +541,16 @@ class OfflineCommandExecutor(
             } else {
                 val number = if (command.isNumber) command.target else tools.lookupContactNumber(command.target)
                 when {
-                    number != null && tools.composeSms(number, command.body) ->
-                        CommandResult("Mesajı hazırladım; göndermek için onayla.")
-                    !command.isNumber && !tools.hasContactsPermission() ->
+                    number == null && !tools.hasContactsPermission() ->
                         CommandResult("Kişiyi bulmak için rehber izni gerekiyor; ya da numarayı söyle.", success = false)
-                    !command.isNumber ->
+                    number == null ->
                         CommandResult("“${command.target}” rehberde yok. Numarayı söyler misin?", success = false)
+                    // Hands-free: send directly when the user granted SEND_SMS and there is a body.
+                    command.body.isNotBlank() && tools.canSendSms() && tools.sendSmsDirect(number, command.body) ->
+                        CommandResult("Mesajı gönderdim.")
+                    // Otherwise open the composer prefilled (one tap to send).
+                    tools.composeSms(number, command.body) ->
+                        CommandResult("Mesajı hazırladım; göndermek için onayla. (Otomatik gönderim için SMS iznini ver.)")
                     else -> CommandResult("Mesaj uygulamasını açamadım.", success = false)
                 }
             }

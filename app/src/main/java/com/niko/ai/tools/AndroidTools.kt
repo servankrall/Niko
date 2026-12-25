@@ -21,6 +21,7 @@ import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.telephony.SmsManager
 import android.text.format.Formatter
 import androidx.core.content.ContextCompat
 import com.niko.ai.offline.AppTarget
@@ -200,9 +201,43 @@ class AndroidTools(context: Context) {
         return launch(intent)
     }
 
-    /** Opens the dialer prefilled with [number]. The user taps call — we never auto-dial. */
+    /** Opens the dialer prefilled with [number]. The user taps call. Always available. */
     fun dial(number: String): Boolean =
         launch(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
+    fun canPlaceCall(): Boolean =
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Places the call directly (hands-free). Only works when the user granted CALL_PHONE. */
+    fun placeCall(number: String): Boolean {
+        if (!canPlaceCall()) return false
+        return launch(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)))
+    }
+
+    fun canSendSms(): Boolean =
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.SEND_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Sends an SMS directly (hands-free). Only works when the user granted SEND_SMS. */
+    fun sendSmsDirect(number: String, body: String): Boolean {
+        if (!canSendSms() || number.isBlank() || body.isBlank()) return false
+        return runCatching {
+            val sms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                appContext.getSystemService(SmsManager::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getDefault()
+            } ?: return false
+            val parts = sms.divideMessage(body)
+            if (parts.size > 1) {
+                sms.sendMultipartTextMessage(number, null, parts, null, null)
+            } else {
+                sms.sendTextMessage(number, null, body, null, null)
+            }
+            true
+        }.getOrDefault(false)
+    }
 
     /** Looks up a contact's primary phone number by (fuzzy) display name. Needs READ_CONTACTS. */
     fun lookupContactNumber(name: String): String? {
