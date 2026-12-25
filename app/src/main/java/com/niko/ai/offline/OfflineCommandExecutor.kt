@@ -2,9 +2,6 @@ package com.niko.ai.offline
 
 import android.net.Uri
 import android.view.KeyEvent
-import com.niko.ai.accessibility.AccessibilityController
-import com.niko.ai.accessibility.GlobalActionKind
-import com.niko.ai.accessibility.NikoAccessibilityService
 import com.niko.ai.core.TURKISH
 import com.niko.ai.core.normalizeTr
 import com.niko.ai.domain.model.Memory
@@ -761,23 +758,6 @@ class OfflineCommandExecutor(
             }
         }
 
-        is OfflineCommand.GlobalAction -> {
-            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.GLOBAL_ACTION)) {
-                CommandResult("Bu işlem için iznim yok.", success = false)
-            } else if (!NikoAccessibilityService.isRunning()) {
-                CommandResult(
-                    "Telefonu yönetebilmem için Erişilebilirlik servisini açman gerekiyor: " +
-                        "Ayarlar → Erişilebilirlik → Niko. (Niko ekranı okumaz; yalnızca bu sistem " +
-                        "düğmelerine senin yerine basar.)",
-                    success = false,
-                )
-            } else if (AccessibilityController.perform(command.kind)) {
-                CommandResult(globalActionDone(command.kind))
-            } else {
-                CommandResult("Bu işlem bu Android sürümünde desteklenmiyor.", success = false)
-            }
-        }
-
         is OfflineCommand.MediaControl -> {
             val key = when (command.action) {
                 MediaAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
@@ -925,17 +905,6 @@ class OfflineCommandExecutor(
 
     /** Cryptographically strong randomness for dice/coin/number/password. */
     private fun secureRandom() = SecureRandom().asKotlinRandom()
-
-    private fun globalActionDone(kind: GlobalActionKind): String = when (kind) {
-        GlobalActionKind.HOME -> "Ana ekrana döndüm."
-        GlobalActionKind.BACK -> "Geri gittim."
-        GlobalActionKind.RECENTS -> "Son uygulamaları açtım."
-        GlobalActionKind.NOTIFICATIONS -> "Bildirim panelini açtım."
-        GlobalActionKind.QUICK_SETTINGS -> "Hızlı ayarları açtım."
-        GlobalActionKind.POWER_DIALOG -> "Güç menüsünü açtım."
-        GlobalActionKind.LOCK_SCREEN -> "Ekranı kilitledim."
-        GlobalActionKind.SCREENSHOT -> "Ekran görüntüsü aldım."
-    }
 
     private fun humanDuration(seconds: Int): String {
         val h = seconds / 3600

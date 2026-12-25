@@ -1,6 +1,5 @@
 package com.niko.ai
 
-import com.niko.ai.accessibility.GlobalActionKind
 import com.niko.ai.offline.MediaAction
 import com.niko.ai.offline.RingerModeKind
 import com.niko.ai.domain.model.Personality
@@ -547,58 +546,8 @@ class OfflineCommandParserTest {
         assertNull(parser.parse("merhaba, bugün nasılsın?"))
     }
 
-    // --- Whole-phone control (accessibility global actions) ---
-
-    private fun globalKind(input: String): GlobalActionKind? =
-        (parser.parse(input) as? OfflineCommand.GlobalAction)?.kind
-
     @Test
-    fun homeAction() {
-        assertEquals(GlobalActionKind.HOME, globalKind("ana ekrana dön"))
-        assertEquals(GlobalActionKind.HOME, globalKind("ana sayfaya git"))
-    }
-
-    @Test
-    fun backAction() {
-        assertEquals(GlobalActionKind.BACK, globalKind("geri git"))
-        assertEquals(GlobalActionKind.BACK, globalKind("geri dön"))
-    }
-
-    @Test
-    fun recentsAction() {
-        assertEquals(GlobalActionKind.RECENTS, globalKind("son uygulamaları aç"))
-    }
-
-    @Test
-    fun notificationsAction() {
-        assertEquals(GlobalActionKind.NOTIFICATIONS, globalKind("bildirimleri aç"))
-    }
-
-    @Test
-    fun quickSettingsAction() {
-        assertEquals(GlobalActionKind.QUICK_SETTINGS, globalKind("hızlı ayarları aç"))
-    }
-
-    @Test
-    fun lockScreenAction() {
-        assertEquals(GlobalActionKind.LOCK_SCREEN, globalKind("ekranı kilitle"))
-        assertEquals(GlobalActionKind.LOCK_SCREEN, globalKind("telefonu kilitle"))
-    }
-
-    @Test
-    fun screenshotAction() {
-        assertEquals(GlobalActionKind.SCREENSHOT, globalKind("ekran görüntüsü al"))
-    }
-
-    @Test
-    fun goHomeDoesNotBecomeNavigation() {
-        // "ana ekrana git" must be HOME, not a Navigate to a place.
-        assertEquals(GlobalActionKind.HOME, globalKind("ana ekrana git"))
-    }
-
-    @Test
-    fun goingToAPlaceIsStillNavigation() {
-        // A real destination must NOT be swallowed by the global-action rules.
+    fun goingToAPlaceIsNavigation() {
         assertTrue(parser.parse("eve git") is OfflineCommand.Navigate)
     }
 

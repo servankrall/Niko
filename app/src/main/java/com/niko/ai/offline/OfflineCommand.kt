@@ -162,8 +162,6 @@ sealed interface OfflineCommand {
     data class CopyText(val text: String) : OfflineCommand
     /** "yarın 15:00'te toplantı ekle" — open the calendar editor prefilled. */
     data class AddCalendarEvent(val title: String, val beginMillis: Long, val endMillis: Long) : OfflineCommand
-    /** "ana ekrana dön", "geri git", "ekranı kilitle" — a bounded system action via accessibility. */
-    data class GlobalAction(val kind: com.niko.ai.accessibility.GlobalActionKind) : OfflineCommand
     /** "müziği duraklat", "sonraki şarkı" — control the active media player via media keys. */
     data class MediaControl(val action: MediaAction) : OfflineCommand
     /** "titreşime al", "zili kapat", "normale al" — set the ringer mode. */

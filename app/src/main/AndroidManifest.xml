@@ -205,20 +205,9 @@
                 android:value="Floating assistant bubble the user can tap to talk to Niko" />
         </service>
 
-        <!-- Whole-phone control via bounded accessibility global actions. Opt-in in system settings.
-             Does not read screen content (see accessibility_service_config.xml). -->
-        <service
-            android:name=".accessibility.NikoAccessibilityService"
-            android:enabled="true"
-            android:exported="false"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
+        <!-- NOTE: no accessibility service is declared. Google Play Protect's fraud-protection
+             (piloted in Turkey) auto-blocks sideloaded apps that request an AccessibilityService,
+             with no "install anyway" option, so whole-phone global actions are not included. -->
 
         <receiver
             android:name=".background.BootReceiver"

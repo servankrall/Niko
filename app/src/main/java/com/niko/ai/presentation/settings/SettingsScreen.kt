@@ -44,7 +44,6 @@ import com.niko.ai.domain.model.NikoSettings
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ProviderType
 import com.niko.ai.domain.model.ResponseLength
-import com.niko.ai.accessibility.AccessibilityController
 import com.niko.ai.intelligence.providers.ProviderPresets
 import com.niko.ai.overlay.OverlayController
 import com.niko.ai.presentation.common.NikoScaffold
@@ -324,21 +323,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 "Her zaman sağ altta küçük bir Niko balonu durur; sürükleyip istediğin yere taşıyabilirsin. " +
                     "Balona dokununca Niko açılır ve seni dinlemeye başlar; Niko dinlerken/konuşurken balon " +
                     "renk değiştirip vurgulanır. Kapatmak için bu anahtarı kapat.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            // --- Whole-phone control ---
-            SectionTitle("Telefonu yönet (Erişilebilirlik)")
-            val a11yOn = AccessibilityController.isEnabled(context)
-            TextButton(onClick = { AccessibilityController.openSettings(context) }) {
-                Text(if (a11yOn) "Telefon yönetimi: açık ✓" else "Erişilebilirlik iznini aç")
-            }
-            Text(
-                "Açınca Niko telefonu yönetebilir: \"ana ekrana dön\", \"geri git\", \"son uygulamalar\", " +
-                    "\"bildirimleri aç\", \"hızlı ayarlar\", \"ekranı kilitle\", \"ekran görüntüsü al\". " +
-                    "Niko ekrandaki içeriği OKUMAZ; yalnızca bu sistem düğmelerine senin yerine basar. " +
-                    "Dokun → sistem Erişilebilirlik ekranında Niko'yu aç.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
