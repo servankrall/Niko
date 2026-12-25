@@ -552,6 +552,54 @@ class OfflineCommandParser {
             if (ga != null) return OfflineCommand.GlobalAction(ga)
         }
 
+        // Add a contact: "kişi ekle: Ahmet 0555..."
+        if (n.contains("kisi ekle") || n.contains("rehbere ekle") || n.contains("yeni kisi") ||
+            n.contains("kisiyi kaydet") || n.contains("numarayi kaydet")
+        ) {
+            val number = ActionParse.phoneNumberIn(raw)
+            val name = ActionParse.contactNameFrom(raw)
+            if (name.isNotBlank() || number != null) return OfflineCommand.AddContact(name, number)
+        }
+
+        // Call log: "arama geçmişi", "son aramalar"
+        if (n.contains("arama gecmisi") || n.contains("cagri gecmisi") || n.contains("son aramalar")) {
+            return OfflineCommand.ShowCallLog
+        }
+
+        // Show alarms: "alarmları göster"
+        if (n.contains("alarm") &&
+            (n.contains("goster") || n.contains("listele") || n.contains("alarmlarim") || n.contains("alarmlari"))
+        ) {
+            return OfflineCommand.ShowAlarms
+        }
+
+        // Device status report: "telefon durumu"
+        if (n.contains("telefon durumu") || n.contains("cihaz durumu") || n.contains("durum raporu") ||
+            (n.contains("durum") && n.contains("rapor"))
+        ) {
+            return OfflineCommand.DeviceStatus
+        }
+
+        // Manage an installed app: requires the word "uygulama" + an op keyword, so "X uygulamasını aç"
+        // still just opens the app.
+        run {
+            val words = raw.trim().split(Regex("\\s+"))
+            val idx = words.indexOfFirst { it.normalizeTr().startsWith("uygulama") }
+            if (idx > 0) {
+                val op = when {
+                    n.contains("kaldir") || toks.contains("sil") -> AppOp.UNINSTALL
+                    n.contains("magaza") || n.contains("play store") || n.contains("guncelle") -> AppOp.STORE
+                    n.contains("bilgi") || n.contains("detay") || n.contains("ayar") -> AppOp.INFO
+                    else -> null
+                }
+                if (op != null) {
+                    val before = words.take(idx).filterNot { it.normalizeTr() in actionFillers }
+                    val name = ActionParse.stripAccusative(before.joinToString(" ").trim())
+                    if (name.isNotBlank()) return OfflineCommand.ManageApp(name, op)
+                }
+            }
+        }
+
         // Timer: "10 dakika sayaç/zamanlayıcı kur"
         if (n.contains("sayac") || n.contains("zamanlayici") ||
             ((n.contains("dakika") || n.contains("saniye")) && n.contains("say"))

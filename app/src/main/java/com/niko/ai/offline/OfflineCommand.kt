@@ -24,6 +24,9 @@ enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, STOP }
 /** Ringer modes (mapped to AudioManager modes in the Android layer). */
 enum class RingerModeKind { NORMAL, VIBRATE, SILENT }
 
+/** App-management operations (resolved to a package + intent in the Android layer). */
+enum class AppOp { INFO, UNINSTALL, STORE }
+
 /**
  * Commands Niko can fully handle on-device, with no LLM and no internet (Part 5 & 6).
  * The parser maps Turkish utterances to these; the executor performs the real action.
@@ -175,6 +178,16 @@ sealed interface OfflineCommand {
     data class SetBrightness(val percent: Int) : OfflineCommand
     /** "otomatik döndürmeyi aç/kapat" — toggle auto-rotate (needs WRITE_SETTINGS). */
     data class SetAutoRotate(val on: Boolean) : OfflineCommand
+    /** "kişi ekle: Ahmet 0555..." — open the contact editor prefilled. */
+    data class AddContact(val name: String, val number: String?) : OfflineCommand
+    /** "arama geçmişi", "son aramalar" — open the call log. */
+    data object ShowCallLog : OfflineCommand
+    /** "alarmları göster" — open the clock app's alarm list. */
+    data object ShowAlarms : OfflineCommand
+    /** "telefon durumu" — a spoken summary of battery, storage, network and ringer. */
+    data object DeviceStatus : OfflineCommand
+    /** "X uygulamasını kaldır/bilgisi/mağazada aç" — manage an installed app. */
+    data class ManageApp(val name: String, val op: AppOp) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

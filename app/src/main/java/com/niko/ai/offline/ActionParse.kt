@@ -50,6 +50,19 @@ object ActionParse {
         "nin", "nın", "nun", "nün", "in", "ın", "un", "ün",
     )
 
+    private val contactFillers = Regex(
+        "(?i)\\b(kişi|kisi|rehbere|rehber|ekle|kaydet|olarak|numara|numarası|numarasını|numarayı|" +
+            "diye|adıyla|adiyla|yeni)\\b",
+    )
+
+    /** Extracts a contact name from "kişi ekle: Ahmet 0555..." by stripping phone runs + keywords. */
+    fun contactNameFrom(raw: String): String {
+        var s = if (raw.contains(':')) raw.substringAfter(':') else raw
+        s = s.replace(Regex("\\+?[0-9][0-9 ()\\-]{3,}[0-9]"), " ") // remove phone-like runs
+        s = s.replace(contactFillers, " ")
+        return s.replace(":", " ").trim().replace(Regex("\\s+"), " ")
+    }
+
     /** Light trim of a Turkish genitive suffix so "Ahmet'in"/"annemin" match contacts better. */
     fun stripGenitive(name: String): String {
         val trimmed = name.trim()

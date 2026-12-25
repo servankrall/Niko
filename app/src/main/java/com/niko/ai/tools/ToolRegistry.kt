@@ -22,6 +22,8 @@ object ToolRegistry {
         MEDIA_CONTROL, RINGER_MODE, DO_NOT_DISTURB, TAKE_PHOTO, READ_CONTACT_NUMBER,
         // Screen control.
         SET_BRIGHTNESS, SET_AUTO_ROTATE,
+        // Contacts, call log, alarms, status, app management.
+        ADD_CONTACT, SHOW_CALL_LOG, SHOW_ALARMS, DEVICE_STATUS, MANAGE_APP,
     }
 
     private val allowed: Set<ToolId> = ToolId.entries.toSet()

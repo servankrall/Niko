@@ -5,6 +5,7 @@ import com.niko.ai.offline.MediaAction
 import com.niko.ai.offline.RingerModeKind
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ResponseLength
+import com.niko.ai.offline.AppOp
 import com.niko.ai.offline.AppTarget
 import com.niko.ai.offline.DeviceSetting
 import com.niko.ai.offline.OfflineCommand
@@ -716,5 +717,46 @@ class OfflineCommandParserTest {
             DeviceSetting.VPN,
             (parser.parse("vpn ayarlarını aç") as? OfflineCommand.OpenDeviceSetting)?.screen,
         )
+    }
+
+    // --- Contacts / call log / alarms / status / app management ---
+
+    @Test
+    fun addContact() {
+        val c = parser.parse("kişi ekle: Ahmet 0555 123 45 67")
+        assertTrue(c is OfflineCommand.AddContact)
+        c as OfflineCommand.AddContact
+        assertEquals("Ahmet", c.name)
+        assertEquals("05551234567", c.number)
+    }
+
+    @Test
+    fun showCallLog() {
+        assertTrue(parser.parse("arama geçmişini aç") is OfflineCommand.ShowCallLog)
+    }
+
+    @Test
+    fun showAlarms() {
+        assertTrue(parser.parse("alarmları göster") is OfflineCommand.ShowAlarms)
+    }
+
+    @Test
+    fun deviceStatus() {
+        assertTrue(parser.parse("telefon durumu") is OfflineCommand.DeviceStatus)
+    }
+
+    @Test
+    fun manageAppUninstall() {
+        val c = parser.parse("Trendyol uygulamasını kaldır")
+        assertTrue(c is OfflineCommand.ManageApp)
+        c as OfflineCommand.ManageApp
+        assertEquals(AppOp.UNINSTALL, c.op)
+        assertEquals("Trendyol", c.name)
+    }
+
+    @Test
+    fun openNamedAppIsNotManageApp() {
+        // "X uygulamasını aç" must still open the app, not trigger app management.
+        assertFalse(parser.parse("Trendyol uygulamasını aç") is OfflineCommand.ManageApp)
     }
 }

@@ -688,6 +688,72 @@ class OfflineCommandExecutor(
             }
         }
 
+        is OfflineCommand.AddContact -> {
+            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.ADD_CONTACT)) {
+                CommandResult("Kişi eklemeye iznim yok.", success = false)
+            } else if (tools.addContact(command.name, command.number)) {
+                val who = if (command.name.isNotBlank()) " (${command.name})" else ""
+                CommandResult("Kişi ekleme ekranını açtım$who; kaydetmek için onayla.")
+            } else {
+                CommandResult("Kişiler uygulamasını açamadım.", success = false)
+            }
+        }
+
+        OfflineCommand.ShowCallLog -> {
+            if (tools.showCallLog()) CommandResult("Arama geçmişini açtım.")
+            else CommandResult("Arama geçmişini açamadım.", success = false)
+        }
+
+        OfflineCommand.ShowAlarms -> {
+            if (tools.showAlarms()) CommandResult("Alarmları açtım.")
+            else CommandResult("Saat uygulamasını açamadım.", success = false)
+        }
+
+        OfflineCommand.DeviceStatus -> {
+            val b = tools.batteryInfo()
+            val s = tools.storageInfo()
+            val net = when (tools.networkKind()) {
+                AndroidTools.NetKind.WIFI -> "Wi-Fi"
+                AndroidTools.NetKind.CELLULAR -> "mobil veri"
+                AndroidTools.NetKind.ETHERNET -> "kablolu ağ"
+                AndroidTools.NetKind.OTHER -> "bir ağ"
+                AndroidTools.NetKind.NONE -> "bağlantı yok"
+            }
+            val ringer = when (tools.currentRinger()) {
+                AndroidTools.RingerMode.NORMAL -> "normal"
+                AndroidTools.RingerMode.VIBRATE -> "titreşim"
+                AndroidTools.RingerMode.SILENT -> "sessiz"
+            }
+            val batt = if (b.percent < 0) "pil bilinmiyor" else "pil %${b.percent}${if (b.charging) " (şarjda)" else ""}"
+            CommandResult(
+                "Telefon durumu: $batt; boş alan ${tools.formatBytes(s.freeBytes)} / " +
+                    "${tools.formatBytes(s.totalBytes)}; ağ: $net; zil: $ringer.",
+            )
+        }
+
+        is OfflineCommand.ManageApp -> {
+            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.MANAGE_APP)) {
+                CommandResult("Uygulama yönetimine iznim yok.", success = false)
+            } else {
+                val ok = when (command.op) {
+                    AppOp.INFO -> tools.openAppDetails(command.name)
+                    AppOp.UNINSTALL -> tools.uninstallApp(command.name)
+                    AppOp.STORE -> tools.openInStore(command.name)
+                }
+                if (ok) {
+                    CommandResult(
+                        when (command.op) {
+                            AppOp.INFO -> "“${command.name}” uygulama bilgisini açtım."
+                            AppOp.UNINSTALL -> "“${command.name}” için kaldırma ekranını açtım; onayla."
+                            AppOp.STORE -> "“${command.name}” mağaza sayfasını açtım."
+                        },
+                    )
+                } else {
+                    CommandResult("“${command.name}” adlı uygulamayı bulamadım.", success = false)
+                }
+            }
+        }
+
         is OfflineCommand.CopyText -> {
             if (tools.copyToClipboard("Niko", command.text)) {
                 CommandResult("Panoya kopyaladım.")

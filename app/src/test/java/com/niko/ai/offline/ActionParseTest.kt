@@ -38,4 +38,9 @@ class ActionParseTest {
         // A name without a genitive suffix is returned unchanged.
         assertEquals("Mehmet", ActionParse.stripGenitive("Mehmet"))
     }
+
+    @Test fun contactNameFrom() {
+        assertEquals("Ahmet", ActionParse.contactNameFrom("kişi ekle: Ahmet 0555 123 45 67"))
+        assertEquals("Ayşe Yılmaz", ActionParse.contactNameFrom("rehbere ekle Ayşe Yılmaz 05551234567"))
+    }
 }

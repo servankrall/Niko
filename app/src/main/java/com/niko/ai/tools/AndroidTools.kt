@@ -19,6 +19,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
@@ -462,6 +463,56 @@ class AndroidTools(context: Context) {
             )
             true
         }.getOrDefault(false)
+    }
+
+    /** Reads the current ringer mode (for the status report). */
+    fun currentRinger(): RingerMode {
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return RingerMode.NORMAL
+        return when (am.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> RingerMode.SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> RingerMode.VIBRATE
+            else -> RingerMode.NORMAL
+        }
+    }
+
+    /** Opens the contact editor prefilled with [name] and optional [number]; the user saves it. */
+    fun addContact(name: String, number: String?): Boolean {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            type = ContactsContract.Contacts.CONTENT_TYPE
+            if (name.isNotBlank()) putExtra(ContactsContract.Intents.Insert.NAME, name)
+            if (!number.isNullOrBlank()) putExtra(ContactsContract.Intents.Insert.PHONE, number)
+        }
+        return launch(intent)
+    }
+
+    /** Opens the call log (recent calls). */
+    fun showCallLog(): Boolean =
+        launch(Intent(Intent.ACTION_VIEW).apply { type = CallLog.Calls.CONTENT_TYPE })
+
+    /** Opens the clock app's alarm list. */
+    fun showAlarms(): Boolean = launch(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+
+    private fun resolvePackage(spokenName: String): String? =
+        AppMatcher.bestMatch(spokenName, installedLaunchableApps())?.packageName
+
+    /** Opens the system app-details screen for the named app. False if the app is not found. */
+    fun openAppDetails(spokenName: String): Boolean {
+        val pkg = resolvePackage(spokenName) ?: return false
+        return launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)))
+    }
+
+    /** Starts the system uninstall flow for the named app (Android shows its own confirm dialog). */
+    fun uninstallApp(spokenName: String): Boolean {
+        val pkg = resolvePackage(spokenName) ?: return false
+        @Suppress("DEPRECATION")
+        return launch(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null)))
+    }
+
+    /** Opens the named app's store page (Play Store app, or the web fallback). */
+    fun openInStore(spokenName: String): Boolean {
+        val pkg = resolvePackage(spokenName) ?: return false
+        if (launch(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))) return true
+        return launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
     }
 
     /** Copies text to the clipboard. Returns true on success. */
