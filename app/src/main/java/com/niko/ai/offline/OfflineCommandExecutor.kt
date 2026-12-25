@@ -526,15 +526,9 @@ class OfflineCommandExecutor(
                     )
                 number == null ->
                     CommandResult("“${command.target}” adını rehberde bulamadım. Numarayı söyler misin?", success = false)
-                // Hands-free: place the call directly when the user granted CALL_PHONE.
-                tools.canPlaceCall() && tools.placeCall(number) ->
-                    CommandResult("$who aranıyor…")
-                // Otherwise open the dialer prefilled (one tap).
+                // Open the dialer prefilled — the user taps to call (no sensitive permission needed).
                 tools.dial(number) ->
-                    CommandResult(
-                        "$who için arama ekranını açtım — aramak için dokun. (Otomatik arama için " +
-                            "Ayarlar'dan arama iznini verebilirsin.)",
-                    )
+                    CommandResult("$who için arama ekranını açtım — aramak için dokun.")
                 else -> CommandResult("Aramayı başlatamadım.", success = false)
             }
         }
@@ -549,12 +543,9 @@ class OfflineCommandExecutor(
                         CommandResult("Kişiyi bulmak için rehber izni gerekiyor; ya da numarayı söyle.", success = false)
                     number == null ->
                         CommandResult("“${command.target}” rehberde yok. Numarayı söyler misin?", success = false)
-                    // Hands-free: send directly when the user granted SEND_SMS and there is a body.
-                    command.body.isNotBlank() && tools.canSendSms() && tools.sendSmsDirect(number, command.body) ->
-                        CommandResult("Mesajı gönderdim.")
-                    // Otherwise open the composer prefilled (one tap to send).
+                    // Open the SMS composer prefilled — one tap to send (no sensitive permission needed).
                     tools.composeSms(number, command.body) ->
-                        CommandResult("Mesajı hazırladım; göndermek için onayla. (Otomatik gönderim için SMS iznini ver.)")
+                        CommandResult("Mesajı hazırladım; göndermek için onayla.")
                     else -> CommandResult("Mesaj uygulamasını açamadım.", success = false)
                 }
             }

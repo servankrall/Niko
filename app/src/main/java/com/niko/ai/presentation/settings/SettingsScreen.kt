@@ -273,24 +273,17 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 )
             }
 
-            // --- Hands-free calls & messages ---
-            SectionTitle("Otomatik arama ve mesaj")
-            val callPermission = rememberPermissionState(android.Manifest.permission.CALL_PHONE)
-            val smsPermission = rememberPermissionState(android.Manifest.permission.SEND_SMS)
+            // --- Contacts (name-based calling & messaging) ---
+            SectionTitle("İsimle arama ve mesaj")
             val contactsPermission = rememberPermissionState(android.Manifest.permission.READ_CONTACTS)
-            TextButton(onClick = { if (!callPermission.status.isGranted) callPermission.launchPermissionRequest() }) {
-                Text(if (callPermission.status.isGranted) "Doğrudan arama izni: verildi ✓" else "Doğrudan arama iznini ver")
-            }
-            TextButton(onClick = { if (!smsPermission.status.isGranted) smsPermission.launchPermissionRequest() }) {
-                Text(if (smsPermission.status.isGranted) "Doğrudan SMS izni: verildi ✓" else "Doğrudan SMS iznini ver")
-            }
             TextButton(onClick = { if (!contactsPermission.status.isGranted) contactsPermission.launchPermissionRequest() }) {
-                Text(if (contactsPermission.status.isGranted) "Rehber izni: verildi ✓" else "Rehber iznini ver (isimle arama/mesaj için)")
+                Text(if (contactsPermission.status.isGranted) "Rehber izni: verildi ✓" else "Rehber iznini ver")
             }
             Text(
-                "Bu izinleri verirsen Niko aramayı doğrudan başlatır ve SMS'i dokunmadan gönderir. " +
-                    "Vermezsen güvenli şekilde arama ekranını ve mesaj taslağını açar (tek dokunuş). " +
-                    "İsimle arama/mesaj için rehber izni gerekir; numara söylersen izinsiz de çalışır.",
+                "Rehber iznini verirsen \"annemi ara\" / \"Ahmet'e mesaj at\" gibi isimle komutlar çalışır. " +
+                    "Niko aramayı arama ekranını açarak, mesajı da taslağı hazırlayarak yapar (tek dokunuşla " +
+                    "sen onaylarsın) — güvenlik için \"doğrudan arama/SMS\" izinleri istemez; numarayı söylersen " +
+                    "rehber izni olmadan da çalışır.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
