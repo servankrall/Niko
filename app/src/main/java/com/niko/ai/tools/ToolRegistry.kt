@@ -18,6 +18,8 @@ object ToolRegistry {
         OPEN_URL, WEB_SEARCH, NAVIGATE, SET_VOLUME, OPEN_SETTING, COPY_TEXT, ADD_CALENDAR_EVENT,
         // Whole-phone control via the accessibility global-action API (bounded; opt-in).
         GLOBAL_ACTION,
+        // Media & sound & quick capture.
+        MEDIA_CONTROL, RINGER_MODE, DO_NOT_DISTURB, TAKE_PHOTO, READ_CONTACT_NUMBER,
     }
 
     private val allowed: Set<ToolId> = ToolId.entries.toSet()

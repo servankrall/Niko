@@ -17,6 +17,12 @@ enum class DeviceSetting {
     WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE,
 }
 
+/** Media-player transport actions (mapped to media key codes in the Android layer). */
+enum class MediaAction { PLAY_PAUSE, NEXT, PREVIOUS, STOP }
+
+/** Ringer modes (mapped to AudioManager modes in the Android layer). */
+enum class RingerModeKind { NORMAL, VIBRATE, SILENT }
+
 /**
  * Commands Niko can fully handle on-device, with no LLM and no internet (Part 5 & 6).
  * The parser maps Turkish utterances to these; the executor performs the real action.
@@ -154,6 +160,16 @@ sealed interface OfflineCommand {
     data class AddCalendarEvent(val title: String, val beginMillis: Long, val endMillis: Long) : OfflineCommand
     /** "ana ekrana dön", "geri git", "ekranı kilitle" — a bounded system action via accessibility. */
     data class GlobalAction(val kind: com.niko.ai.accessibility.GlobalActionKind) : OfflineCommand
+    /** "müziği duraklat", "sonraki şarkı" — control the active media player via media keys. */
+    data class MediaControl(val action: MediaAction) : OfflineCommand
+    /** "titreşime al", "zili kapat", "normale al" — set the ringer mode. */
+    data class SetRinger(val mode: RingerModeKind) : OfflineCommand
+    /** "rahatsız etme modunu aç/kapat" — toggle Do-Not-Disturb (needs policy access). */
+    data class DoNotDisturb(val on: Boolean) : OfflineCommand
+    /** "fotoğraf çek" — open the camera ready to shoot (the user taps the shutter). */
+    data object TakePhoto : OfflineCommand
+    /** "Ahmet'in numarası ne" — look up and read out a contact's phone number. */
+    data class ContactNumberQuery(val name: String) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

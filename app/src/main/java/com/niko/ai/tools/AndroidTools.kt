@@ -1,6 +1,7 @@
 package com.niko.ai.tools
 
 import android.Manifest
+import android.app.NotificationManager
 import android.app.SearchManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -339,6 +340,59 @@ class AndroidTools(context: Context) {
 
     /** Silences (true) or restores to a moderate level (false) the media volume. */
     fun setMediaMuted(muted: Boolean): Boolean = setMediaVolumePercent(if (muted) 0 else 50)
+
+    /** Sends a media-button key event (play/pause, next, previous, stop) to the active media app. */
+    fun mediaControl(keyCode: Int): Boolean {
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return runCatching {
+            val now = android.os.SystemClock.uptimeMillis()
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0))
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, keyCode, 0))
+            true
+        }.getOrDefault(false)
+    }
+
+    enum class RingerMode { NORMAL, VIBRATE, SILENT }
+
+    /** Sets the ringer mode. SILENT needs Do-Not-Disturb access on API 23+; returns false if denied. */
+    fun setRinger(mode: RingerMode): Boolean {
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        val value = when (mode) {
+            RingerMode.NORMAL -> AudioManager.RINGER_MODE_NORMAL
+            RingerMode.VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
+            RingerMode.SILENT -> AudioManager.RINGER_MODE_SILENT
+        }
+        // setting SILENT without DND policy throws SecurityException -> caught; verify it applied.
+        return runCatching { am.ringerMode = value; am.ringerMode == value }.getOrDefault(false)
+    }
+
+    private fun notificationManager(): NotificationManager? =
+        appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+
+    fun hasDndAccess(): Boolean =
+        runCatching { notificationManager()?.isNotificationPolicyAccessGranted == true }.getOrDefault(false)
+
+    /** Turns Do-Not-Disturb on/off. Requires notification-policy access; false if not granted. */
+    fun setDoNotDisturb(on: Boolean): Boolean {
+        val nm = notificationManager() ?: return false
+        if (!nm.isNotificationPolicyAccessGranted) return false
+        return runCatching {
+            nm.setInterruptionFilter(
+                if (on) NotificationManager.INTERRUPTION_FILTER_NONE
+                else NotificationManager.INTERRUPTION_FILTER_ALL,
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    fun openDndAccessSettings(): Boolean =
+        launch(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+
+    /** Opens the camera ready to shoot a still photo (the user taps the shutter — we never auto-shoot). */
+    fun takePhoto(): Boolean {
+        if (launch(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))) return true
+        return launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+    }
 
     enum class SettingScreen { WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE }
 

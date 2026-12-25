@@ -43,4 +43,21 @@ object ActionParse {
         }
         return trimmed.trimEnd('\'')
     }
+
+    // Longest / apostrophe-first so "ahmet'in" loses "'in" (not just "in") before the plain suffixes.
+    private val genitiveSuffixes = listOf(
+        "'nin", "'nın", "'nun", "'nün", "'in", "'ın", "'un", "'ün",
+        "nin", "nın", "nun", "nün", "in", "ın", "un", "ün",
+    )
+
+    /** Light trim of a Turkish genitive suffix so "Ahmet'in"/"annemin" match contacts better. */
+    fun stripGenitive(name: String): String {
+        val trimmed = name.trim()
+        for (s in genitiveSuffixes) {
+            if (trimmed.length > s.length + 1 && trimmed.endsWith(s)) {
+                return trimmed.dropLast(s.length).trimEnd('\'')
+            }
+        }
+        return trimmed.trimEnd('\'')
+    }
 }

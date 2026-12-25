@@ -1,6 +1,7 @@
 package com.niko.ai.offline
 
 import android.net.Uri
+import android.view.KeyEvent
 import com.niko.ai.accessibility.AccessibilityController
 import com.niko.ai.accessibility.GlobalActionKind
 import com.niko.ai.accessibility.NikoAccessibilityService
@@ -682,6 +683,88 @@ class OfflineCommandExecutor(
                 CommandResult(globalActionDone(command.kind))
             } else {
                 CommandResult("Bu işlem bu Android sürümünde desteklenmiyor.", success = false)
+            }
+        }
+
+        is OfflineCommand.MediaControl -> {
+            val key = when (command.action) {
+                MediaAction.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+                MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                MediaAction.STOP -> KeyEvent.KEYCODE_MEDIA_STOP
+            }
+            if (tools.mediaControl(key)) {
+                CommandResult(
+                    when (command.action) {
+                        MediaAction.PLAY_PAUSE -> "Oynat/duraklat komutunu gönderdim."
+                        MediaAction.NEXT -> "Sonraki parçaya geçtim."
+                        MediaAction.PREVIOUS -> "Önceki parçaya döndüm."
+                        MediaAction.STOP -> "Medyayı durdurdum."
+                    },
+                )
+            } else {
+                CommandResult("Medya kontrolünü gönderemedim.", success = false)
+            }
+        }
+
+        is OfflineCommand.SetRinger -> {
+            val mode = when (command.mode) {
+                RingerModeKind.NORMAL -> AndroidTools.RingerMode.NORMAL
+                RingerModeKind.VIBRATE -> AndroidTools.RingerMode.VIBRATE
+                RingerModeKind.SILENT -> AndroidTools.RingerMode.SILENT
+            }
+            if (tools.setRinger(mode)) {
+                CommandResult(
+                    when (command.mode) {
+                        RingerModeKind.NORMAL -> "Zili normale aldım."
+                        RingerModeKind.VIBRATE -> "Telefonu titreşime aldım."
+                        RingerModeKind.SILENT -> "Telefonu sessize aldım."
+                    },
+                )
+            } else if (command.mode == RingerModeKind.SILENT) {
+                CommandResult(
+                    "Sessize almak için \"Rahatsız Etme\" erişim izni gerekiyor; Ayarlar'dan verebilirsin.",
+                    success = false,
+                )
+            } else {
+                CommandResult("Zil modunu değiştiremedim.", success = false)
+            }
+        }
+
+        is OfflineCommand.DoNotDisturb -> {
+            if (!tools.hasDndAccess()) {
+                tools.openDndAccessSettings()
+                CommandResult(
+                    "Rahatsız Etme modu için erişim izni gerekiyor. Ayarları açtım; Niko'ya izni verince " +
+                        "tekrar söyle.",
+                    success = false,
+                )
+            } else if (tools.setDoNotDisturb(command.on)) {
+                CommandResult(if (command.on) "Rahatsız Etme modunu açtım." else "Rahatsız Etme modunu kapattım.")
+            } else {
+                CommandResult("Rahatsız Etme modunu değiştiremedim.", success = false)
+            }
+        }
+
+        OfflineCommand.TakePhoto -> {
+            if (tools.takePhoto()) {
+                CommandResult("Kamerayı çekime hazır açtım; deklanşöre dokun.")
+            } else {
+                CommandResult("Kamera uygulaması bulunamadı.", success = false)
+            }
+        }
+
+        is OfflineCommand.ContactNumberQuery -> {
+            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.READ_CONTACT_NUMBER)) {
+                CommandResult("Rehbere bakmaya iznim yok.", success = false)
+            } else {
+                val number = tools.lookupContactNumber(command.name)
+                when {
+                    number != null -> CommandResult("${command.name} için numara: $number")
+                    !tools.hasContactsPermission() ->
+                        CommandResult("Rehbere bakabilmem için izin gerekiyor; Ayarlar'dan verebilirsin.", success = false)
+                    else -> CommandResult("“${command.name}” rehberde bulunamadı.", success = false)
+                }
             }
         }
 

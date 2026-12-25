@@ -631,6 +631,65 @@ class OfflineCommandParser {
             if (q.isNotBlank()) return OfflineCommand.WebSearch(q)
         }
 
+        // Media / music transport (gated on a media context word so "ders çalışıyorum",
+        // "çalar saat" etc. never trigger it).
+        run {
+            val media = n.contains("muzi") || n.contains("sarki") || n.contains("parca") || n.contains("medya")
+            val ma = when {
+                media && (n.contains("sonraki") || n.contains("ileri") || n.contains("gec")) -> MediaAction.NEXT
+                media && n.contains("onceki") -> MediaAction.PREVIOUS
+                media && n.contains("stop") -> MediaAction.STOP
+                media && (n.contains("duraklat") || n.contains("durakla") || n.contains("durdur") ||
+                    n.contains("cal") || n.contains("oynat") || n.contains("devam") ||
+                    n.contains("baslat") || n.contains("pause")) -> MediaAction.PLAY_PAUSE
+                n.contains("oynat") || n.contains("duraklat") -> MediaAction.PLAY_PAUSE
+                else -> null
+            }
+            if (ma != null) return OfflineCommand.MediaControl(ma)
+        }
+
+        // Ringer mode (distinct keywords — "zil", "titreşim" — from media mute/volume).
+        run {
+            val rm = when {
+                n.contains("titres") -> RingerModeKind.VIBRATE
+                n.contains("zil") && (n.contains("kapat") || n.contains("sustur") || n.contains("kis")) ->
+                    RingerModeKind.SILENT
+                n.contains("zil") && (n.contains("ac") || n.contains("normal")) -> RingerModeKind.NORMAL
+                n.contains("normale al") || n.contains("normal moda") -> RingerModeKind.NORMAL
+                else -> null
+            }
+            if (rm != null) return OfflineCommand.SetRinger(rm)
+        }
+
+        // Do Not Disturb
+        if (n.contains("rahatsiz etme") || n.contains("rahatsiz etmeyin") || n == "dnd" || n.contains("dnd modu")) {
+            val on = !(n.contains("kapat") || n.contains("iptal") || n.contains("kaldir"))
+            return OfflineCommand.DoNotDisturb(on)
+        }
+
+        // Take a photo (distinct from "kamerayı aç", which opens the camera app).
+        if ((n.contains("fotograf") || n.contains("foto") || n.contains("resim")) &&
+            (n.contains("cek") || n.contains("ceker"))
+        ) {
+            return OfflineCommand.TakePhoto
+        }
+
+        // Read out a contact's number: "Ahmet'in numarası ne".
+        if (n.contains("numara") &&
+            (n.contains("ne") || n.contains("nedir") || n.contains("kac") ||
+                n.contains("soyle") || n.contains("bul") || n.contains("goster")) &&
+            ActionParse.phoneNumberIn(raw) == null
+        ) {
+            rawTokensBefore(
+                raw,
+                setOf("numarasi", "numara", "numarasini", "numaralari", "numarasinin"),
+                2,
+            )?.let {
+                val name = ActionParse.stripGenitive(it)
+                if (name.isNotBlank()) return OfflineCommand.ContactNumberQuery(name)
+            }
+        }
+
         // Mute / volume
         if (n.contains("sustur") || n.contains("sessize") || n.contains("sessiz")) {
             return OfflineCommand.MuteSound(true)

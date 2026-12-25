@@ -1,6 +1,8 @@
 package com.niko.ai
 
 import com.niko.ai.accessibility.GlobalActionKind
+import com.niko.ai.offline.MediaAction
+import com.niko.ai.offline.RingerModeKind
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ResponseLength
 import com.niko.ai.offline.AppTarget
@@ -596,5 +598,77 @@ class OfflineCommandParserTest {
     fun goingToAPlaceIsStillNavigation() {
         // A real destination must NOT be swallowed by the global-action rules.
         assertTrue(parser.parse("eve git") is OfflineCommand.Navigate)
+    }
+
+    // --- Media / ringer / DND / photo / contact-number ---
+
+    @Test
+    fun mediaPlayPause() {
+        val c = parser.parse("müziği duraklat")
+        assertTrue(c is OfflineCommand.MediaControl)
+        assertEquals(MediaAction.PLAY_PAUSE, (c as OfflineCommand.MediaControl).action)
+    }
+
+    @Test
+    fun mediaPlay() {
+        assertEquals(MediaAction.PLAY_PAUSE, (parser.parse("müzik çal") as? OfflineCommand.MediaControl)?.action)
+    }
+
+    @Test
+    fun mediaNext() {
+        assertEquals(MediaAction.NEXT, (parser.parse("sonraki şarkı") as? OfflineCommand.MediaControl)?.action)
+    }
+
+    @Test
+    fun mediaPrevious() {
+        assertEquals(MediaAction.PREVIOUS, (parser.parse("önceki şarkıya dön") as? OfflineCommand.MediaControl)?.action)
+    }
+
+    @Test
+    fun studyPhraseIsNotMedia() {
+        // "ders çalışıyorum" (the standing/wake phrase) must NOT become a media command.
+        assertNull(parser.parse("ders çalışıyorum"))
+    }
+
+    @Test
+    fun alarmClockWordIsNotMedia() {
+        // "çalar saat" contains "çal" but must not be mistaken for media control.
+        assertFalse(parser.parse("çalar saat kur") is OfflineCommand.MediaControl)
+    }
+
+    @Test
+    fun ringerVibrate() {
+        assertEquals(RingerModeKind.VIBRATE, (parser.parse("telefonu titreşime al") as? OfflineCommand.SetRinger)?.mode)
+    }
+
+    @Test
+    fun ringerSilent() {
+        assertEquals(RingerModeKind.SILENT, (parser.parse("zili kapat") as? OfflineCommand.SetRinger)?.mode)
+    }
+
+    @Test
+    fun doNotDisturbOn() {
+        val c = parser.parse("rahatsız etme modunu aç")
+        assertTrue(c is OfflineCommand.DoNotDisturb)
+        assertTrue((c as OfflineCommand.DoNotDisturb).on)
+    }
+
+    @Test
+    fun doNotDisturbOff() {
+        val c = parser.parse("rahatsız etme modunu kapat")
+        assertTrue(c is OfflineCommand.DoNotDisturb)
+        assertFalse((c as OfflineCommand.DoNotDisturb).on)
+    }
+
+    @Test
+    fun takePhoto() {
+        assertTrue(parser.parse("fotoğraf çek") is OfflineCommand.TakePhoto)
+    }
+
+    @Test
+    fun contactNumberQuery() {
+        val c = parser.parse("Ahmet'in numarası ne")
+        assertTrue(c is OfflineCommand.ContactNumberQuery)
+        assertEquals("Ahmet", (c as OfflineCommand.ContactNumberQuery).name)
     }
 }

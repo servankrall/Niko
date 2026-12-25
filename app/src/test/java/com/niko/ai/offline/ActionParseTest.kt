@@ -30,4 +30,12 @@ class ActionParseTest {
         assertEquals("ali", ActionParse.stripAccusative("ali'yi"))
         assertEquals("annem", ActionParse.stripAccusative("annemi"))
     }
+
+    @Test fun stripGenitive() {
+        assertEquals("Ahmet", ActionParse.stripGenitive("Ahmet'in"))
+        assertEquals("annem", ActionParse.stripGenitive("annemin"))
+        assertEquals("Ayşe", ActionParse.stripGenitive("Ayşe'nin"))
+        // A name without a genitive suffix is returned unchanged.
+        assertEquals("Mehmet", ActionParse.stripGenitive("Mehmet"))
+    }
 }
