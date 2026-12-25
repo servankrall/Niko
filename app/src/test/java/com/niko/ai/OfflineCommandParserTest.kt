@@ -6,6 +6,7 @@ import com.niko.ai.offline.RingerModeKind
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ResponseLength
 import com.niko.ai.offline.AppTarget
+import com.niko.ai.offline.DeviceSetting
 import com.niko.ai.offline.OfflineCommand
 import com.niko.ai.offline.OfflineCommandParser
 import org.junit.Assert.assertEquals
@@ -670,5 +671,50 @@ class OfflineCommandParserTest {
         val c = parser.parse("Ahmet'in numarası ne")
         assertTrue(c is OfflineCommand.ContactNumberQuery)
         assertEquals("Ahmet", (c as OfflineCommand.ContactNumberQuery).name)
+    }
+
+    // --- Screen control (brightness / auto-rotate / extra settings screens) ---
+
+    @Test
+    fun brightnessPercent() {
+        val c = parser.parse("parlaklığı yüzde 40 yap")
+        assertTrue(c is OfflineCommand.SetBrightness)
+        assertEquals(40, (c as OfflineCommand.SetBrightness).percent)
+    }
+
+    @Test
+    fun brightnessUp() {
+        assertEquals(90, (parser.parse("parlaklığı artır") as? OfflineCommand.SetBrightness)?.percent)
+    }
+
+    @Test
+    fun brightnessSettingsScreenStillOpens() {
+        // "parlaklık ayarları" (with "ayar") opens the Display settings screen, not a direct set.
+        val c = parser.parse("parlaklık ayarlarını aç")
+        assertTrue(c is OfflineCommand.OpenDeviceSetting)
+        assertEquals(DeviceSetting.DISPLAY, (c as OfflineCommand.OpenDeviceSetting).screen)
+    }
+
+    @Test
+    fun autoRotateOff() {
+        val c = parser.parse("otomatik döndürmeyi kapat")
+        assertTrue(c is OfflineCommand.SetAutoRotate)
+        assertFalse((c as OfflineCommand.SetAutoRotate).on)
+    }
+
+    @Test
+    fun nfcSettings() {
+        assertEquals(
+            DeviceSetting.NFC,
+            (parser.parse("nfc ayarlarını aç") as? OfflineCommand.OpenDeviceSetting)?.screen,
+        )
+    }
+
+    @Test
+    fun vpnSettings() {
+        assertEquals(
+            DeviceSetting.VPN,
+            (parser.parse("vpn ayarlarını aç") as? OfflineCommand.OpenDeviceSetting)?.screen,
+        )
     }
 }

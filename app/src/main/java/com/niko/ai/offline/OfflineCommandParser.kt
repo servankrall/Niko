@@ -690,6 +690,29 @@ class OfflineCommandParser {
             }
         }
 
+        // Screen brightness: "parlaklığı yüzde 40 yap", "parlaklığı artır/azalt/aç/kıs".
+        // "parlaklık ayarları" (contains "ayar") falls through to open the Display settings screen.
+        if (n.contains("parlakl") && !n.contains("ayar")) {
+            val pct = Regex("yuzde (\\d+)").find(n)?.groupValues?.get(1)?.toInt()
+                ?: Regex("% ?(\\d+)").find(n)?.groupValues?.get(1)?.toInt()
+                ?: when {
+                    n.contains("sonuna kadar") || n.contains("full") || n.contains("maksimum") ||
+                        n.contains("en parlak") -> 100
+                    n.contains("artir") || n.contains("yukselt") || n.contains("ac") -> 90
+                    n.contains("azalt") || n.contains("dusur") || n.contains("kis") -> 25
+                    else -> null
+                }
+            if (pct != null) return OfflineCommand.SetBrightness(pct)
+        }
+
+        // Auto-rotate: "otomatik döndürmeyi aç/kapat", "ekranı döndür".
+        if (n.contains("otomatik dondur") || n.contains("oto dondur") || n.contains("ekrani dondur") ||
+            n.contains("ekran dondur")
+        ) {
+            val on = !(n.contains("kapat") || n.contains("iptal") || n.contains("durdur"))
+            return OfflineCommand.SetAutoRotate(on)
+        }
+
         // Mute / volume
         if (n.contains("sustur") || n.contains("sessize") || n.contains("sessiz")) {
             return OfflineCommand.MuteSound(true)
@@ -713,12 +736,17 @@ class OfflineCommandParser {
             n.contains("bluetooth") -> DeviceSetting.BLUETOOTH
             n.contains("mobil veri") || n.contains("mobil data") -> DeviceSetting.MOBILE_DATA
             n.contains("konum") || n.contains("gps") -> DeviceSetting.LOCATION
-            n.contains("parlaklik") || n.contains("ekran ayar") -> DeviceSetting.DISPLAY
+            n.contains("parlakl") || n.contains("ekran ayar") -> DeviceSetting.DISPLAY
             n.contains("ucak modu") || n.contains("ucak mod") -> DeviceSetting.AIRPLANE
             n.contains("pil ayar") || n.contains("batarya ayar") || n.contains("pil tasarruf") -> DeviceSetting.BATTERY
             n.contains("ses ayar") -> DeviceSetting.SOUND
+            n.contains("varsayilan uygulama") -> DeviceSetting.DEFAULT_APPS
             n.contains("uygulama ayar") -> DeviceSetting.APPS
             n.contains("tarih ayar") || n.contains("saat ayar") -> DeviceSetting.DATE
+            n.contains("nfc") -> DeviceSetting.NFC
+            n.contains("veri kullanim") || n.contains("data kullanim") -> DeviceSetting.DATA_USAGE
+            n.contains("vpn") -> DeviceSetting.VPN
+            n.contains("guvenlik ayar") || n.contains("guvenlik") -> DeviceSetting.SECURITY
             else -> null
         }
         if (setting != null &&

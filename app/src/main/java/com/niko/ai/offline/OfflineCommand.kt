@@ -15,6 +15,7 @@ enum class AppTarget {
 /** System settings screens Niko can open (pure enum; mapped to intents in the Android layer). */
 enum class DeviceSetting {
     WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE,
+    NFC, DATA_USAGE, VPN, DEFAULT_APPS, SECURITY,
 }
 
 /** Media-player transport actions (mapped to media key codes in the Android layer). */
@@ -170,6 +171,10 @@ sealed interface OfflineCommand {
     data object TakePhoto : OfflineCommand
     /** "Ahmet'in numarası ne" — look up and read out a contact's phone number. */
     data class ContactNumberQuery(val name: String) : OfflineCommand
+    /** "parlaklığı yüzde 40 yap" — set screen brightness (needs WRITE_SETTINGS). */
+    data class SetBrightness(val percent: Int) : OfflineCommand
+    /** "otomatik döndürmeyi aç/kapat" — toggle auto-rotate (needs WRITE_SETTINGS). */
+    data class SetAutoRotate(val on: Boolean) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

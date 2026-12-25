@@ -394,7 +394,10 @@ class AndroidTools(context: Context) {
         return launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
     }
 
-    enum class SettingScreen { WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE }
+    enum class SettingScreen {
+        WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE,
+        NFC, DATA_USAGE, VPN, DEFAULT_APPS, SECURITY,
+    }
 
     fun openSettingScreen(screen: SettingScreen): Boolean {
         val action = when (screen) {
@@ -408,8 +411,57 @@ class AndroidTools(context: Context) {
             SettingScreen.AIRPLANE -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
             SettingScreen.APPS -> Settings.ACTION_APPLICATION_SETTINGS
             SettingScreen.DATE -> Settings.ACTION_DATE_SETTINGS
+            SettingScreen.NFC -> Settings.ACTION_NFC_SETTINGS
+            SettingScreen.DATA_USAGE ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Settings.ACTION_DATA_USAGE_SETTINGS
+                else Settings.ACTION_DATA_ROAMING_SETTINGS
+            SettingScreen.VPN -> Settings.ACTION_VPN_SETTINGS
+            SettingScreen.DEFAULT_APPS -> Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
+            SettingScreen.SECURITY -> Settings.ACTION_SECURITY_SETTINGS
         }
         return launch(Intent(action))
+    }
+
+    fun canWriteSystemSettings(): Boolean =
+        runCatching { Settings.System.canWrite(appContext) }.getOrDefault(false)
+
+    /** Opens the "modify system settings" permission screen so the user can grant WRITE_SETTINGS. */
+    fun openWriteSettings(): Boolean = runCatching {
+        appContext.startActivity(
+            Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${appContext.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    }.getOrDefault(false)
+
+    /** Sets screen brightness to [percent] (0..100). Requires WRITE_SETTINGS; false if not granted. */
+    fun setBrightnessPercent(percent: Int): Boolean {
+        if (!canWriteSystemSettings()) return false
+        return runCatching {
+            val p = percent.coerceIn(0, 100)
+            // Keep a visible floor so the screen never goes fully black.
+            val value = (10 + p / 100.0 * 245).toInt().coerceIn(1, 255)
+            Settings.System.putInt(
+                appContext.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+            )
+            Settings.System.putInt(appContext.contentResolver, Settings.System.SCREEN_BRIGHTNESS, value)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Turns auto-rotate on/off. Requires WRITE_SETTINGS; false if not granted. */
+    fun setAutoRotate(on: Boolean): Boolean {
+        if (!canWriteSystemSettings()) return false
+        return runCatching {
+            Settings.System.putInt(
+                appContext.contentResolver,
+                Settings.System.ACCELEROMETER_ROTATION,
+                if (on) 1 else 0,
+            )
+            true
+        }.getOrDefault(false)
     }
 
     /** Copies text to the clipboard. Returns true on success. */

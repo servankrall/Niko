@@ -645,11 +645,46 @@ class OfflineCommandExecutor(
                 DeviceSetting.AIRPLANE -> AndroidTools.SettingScreen.AIRPLANE
                 DeviceSetting.APPS -> AndroidTools.SettingScreen.APPS
                 DeviceSetting.DATE -> AndroidTools.SettingScreen.DATE
+                DeviceSetting.NFC -> AndroidTools.SettingScreen.NFC
+                DeviceSetting.DATA_USAGE -> AndroidTools.SettingScreen.DATA_USAGE
+                DeviceSetting.VPN -> AndroidTools.SettingScreen.VPN
+                DeviceSetting.DEFAULT_APPS -> AndroidTools.SettingScreen.DEFAULT_APPS
+                DeviceSetting.SECURITY -> AndroidTools.SettingScreen.SECURITY
             }
             if (tools.openSettingScreen(screen)) {
                 CommandResult("İlgili ayar ekranını açıyorum.")
             } else {
                 CommandResult("Bu ayar ekranını açamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.SetBrightness -> {
+            if (!tools.canWriteSystemSettings()) {
+                tools.openWriteSettings()
+                CommandResult(
+                    "Parlaklığı değiştirebilmem için \"sistem ayarlarını değiştirme\" izni gerekiyor. " +
+                        "Ayarları açtım; Niko'ya izni verince tekrar söyle.",
+                    success = false,
+                )
+            } else if (tools.setBrightnessPercent(command.percent)) {
+                CommandResult("Parlaklığı %${command.percent.coerceIn(0, 100)} yaptım.")
+            } else {
+                CommandResult("Parlaklığı değiştiremedim.", success = false)
+            }
+        }
+
+        is OfflineCommand.SetAutoRotate -> {
+            if (!tools.canWriteSystemSettings()) {
+                tools.openWriteSettings()
+                CommandResult(
+                    "Otomatik döndürmeyi değiştirebilmem için \"sistem ayarlarını değiştirme\" izni " +
+                        "gerekiyor. Ayarları açtım; Niko'ya izni verince tekrar söyle.",
+                    success = false,
+                )
+            } else if (tools.setAutoRotate(command.on)) {
+                CommandResult(if (command.on) "Otomatik döndürmeyi açtım." else "Otomatik döndürmeyi kapattım.")
+            } else {
+                CommandResult("Otomatik döndürmeyi değiştiremedim.", success = false)
             }
         }
 
