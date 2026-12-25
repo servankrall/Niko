@@ -25,6 +25,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.core.content.ContextCompat
+import com.niko.ai.offline.ActionParse
 import com.niko.ai.offline.AppTarget
 
 data class BatteryInfo(val percent: Int, val charging: Boolean)
@@ -244,10 +245,9 @@ class AndroidTools(context: Context) {
         return launch(intent)
     }
 
-    /** Opens a WhatsApp chat with [number] (digits only, country code included) prefilled. */
+    /** Opens a WhatsApp chat with [number] prefilled, normalizing it to international form first. */
     fun whatsAppTo(number: String, body: String): Boolean {
-        val digits = number.filter { it.isDigit() }
-        if (digits.isEmpty()) return false
+        val digits = ActionParse.toWhatsAppNumber(number) ?: return false
         val uri = Uri.parse("https://wa.me/$digits?text=${Uri.encode(body)}")
         return launch(Intent(Intent.ACTION_VIEW, uri))
     }

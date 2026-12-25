@@ -1,5 +1,7 @@
 package com.niko.ai.offline
 
+import com.niko.ai.core.normalizeTr
+
 /**
  * Pure, testable extraction helpers for device-action commands (durations, phone numbers, message
  * bodies). Kept separate from the Android intent layer so the tricky parsing is covered by unit
@@ -72,5 +74,56 @@ object ActionParse {
             }
         }
         return trimmed.trimEnd('\'')
+    }
+
+    // Apostrophe dative forms only ("Ahmet'e", "Ali'ye", "Ela'ya"); bare vowels are left alone so
+    // real names like "Ela"/"Ada" are not clipped.
+    private val dativeSuffixes = listOf("'ye", "'ya", "'e", "'a")
+
+    /** Light trim of a Turkish dative suffix so "Ahmet'e"/"Ali'ye" match contacts better. */
+    fun stripDative(name: String): String {
+        val trimmed = name.trim()
+        for (s in dativeSuffixes) {
+            if (trimmed.length > s.length + 1 && trimmed.endsWith(s)) {
+                return trimmed.dropLast(s.length).trimEnd('\'')
+            }
+        }
+        return trimmed.trimEnd('\'')
+    }
+
+    /**
+     * Normalizes a stored/spoken number to international digits for a wa.me link, assuming Turkey
+     * (+90) when the number is in local form. wa.me needs the full country code and no '+', leading
+     * '0' or spaces, so a locally stored "0555…" would otherwise be rejected by WhatsApp. Returns
+     * null when there are too few digits to be a real number.
+     */
+    fun toWhatsAppNumber(raw: String, defaultCountry: String = "90"): String? {
+        var d = raw.filter { it.isDigit() }
+        if (d.startsWith("00")) d = d.drop(2) // 00 international dialing prefix
+        if (d.length < 7) return null
+        return when {
+            // Already carries the Turkish country code: 90 + 10 national digits.
+            d.startsWith(defaultCountry) && d.length == defaultCountry.length + 10 -> d
+            // Local Turkish form: 0 + 10 national digits → swap the 0 for the country code.
+            d.startsWith("0") && d.length == 11 -> defaultCountry + d.drop(1)
+            // Bare national mobile: 5XX XXX XX XX → prepend the country code.
+            d.length == 10 && d.startsWith("5") -> defaultCountry + d
+            // Otherwise assume the caller already gave full international digits.
+            else -> d
+        }
+    }
+
+    /**
+     * The message body for a messaging command: the text after the first ":" or, failing that,
+     * after a "yaz/söyle/ilet/yolla/gönder" verb. Null when there is no body (the caller then opens
+     * the chat with an empty message for the user to type).
+     */
+    fun messageBody(raw: String): String? {
+        bodyAfterColon(raw)?.let { return it }
+        val words = raw.split(Regex("\\s+"))
+        val verbs = setOf("yaz", "soyle", "ilet", "yolla", "gonder")
+        val idx = words.indexOfFirst { it.normalizeTr().trim('.', ',', '!', '?', ':', '\'') in verbs }
+        if (idx < 0 || idx == words.lastIndex) return null
+        return words.drop(idx + 1).joinToString(" ").trim().ifBlank { null }
     }
 }

@@ -555,9 +555,14 @@ class OfflineCommandExecutor(
                 val number = if (command.isNumber) command.target else tools.lookupContactNumber(command.target)
                 when {
                     number != null && tools.whatsAppTo(number, command.body) ->
-                        CommandResult("WhatsApp sohbetini açıyorum; göndermek için onayla.")
+                        CommandResult("WhatsApp sohbetini açtım; göndermek için gönder'e dokun.")
+                    number == null && !command.isNumber && !tools.hasContactsPermission() ->
+                        CommandResult(
+                            "Kişiyi bulmak için rehber izni gerekiyor; ya da numarayı söyle.",
+                            success = false,
+                        )
                     number == null ->
-                        CommandResult("WhatsApp için numarayı bulamadım; numarayı söyler misin?", success = false)
+                        CommandResult("“${command.target}” için numarayı bulamadım; numarayı söyler misin?", success = false)
                     else -> CommandResult("WhatsApp açılamadı. Kurulu mu?", success = false)
                 }
             }

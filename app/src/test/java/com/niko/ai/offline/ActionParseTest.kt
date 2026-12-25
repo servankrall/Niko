@@ -43,4 +43,37 @@ class ActionParseTest {
         assertEquals("Ahmet", ActionParse.contactNameFrom("kişi ekle: Ahmet 0555 123 45 67"))
         assertEquals("Ayşe Yılmaz", ActionParse.contactNameFrom("rehbere ekle Ayşe Yılmaz 05551234567"))
     }
+
+    @Test fun stripDative() {
+        assertEquals("Ahmet", ActionParse.stripDative("Ahmet'e"))
+        assertEquals("Ali", ActionParse.stripDative("Ali'ye"))
+        assertEquals("Ela", ActionParse.stripDative("Ela'ya"))
+        // Bare names (incl. ones that end in a vowel) must be left untouched.
+        assertEquals("Ela", ActionParse.stripDative("Ela"))
+        assertEquals("Mehmet", ActionParse.stripDative("Mehmet"))
+    }
+
+    @Test fun toWhatsAppNumber() {
+        // Local Turkish forms gain the +90 country code (wa.me rejects a leading 0).
+        assertEquals("905551234567", ActionParse.toWhatsAppNumber("05551234567"))
+        assertEquals("905551234567", ActionParse.toWhatsAppNumber("0555 123 45 67"))
+        assertEquals("905551234567", ActionParse.toWhatsAppNumber("5551234567"))
+        // Already international forms are kept (country code / 00 prefix / + sign).
+        assertEquals("905551234567", ActionParse.toWhatsAppNumber("+90 555 123 45 67"))
+        assertEquals("905551234567", ActionParse.toWhatsAppNumber("905551234567"))
+        assertEquals("905551234567", ActionParse.toWhatsAppNumber("00905551234567"))
+        // A non-Turkish international number is passed through unchanged.
+        assertEquals("15551234567", ActionParse.toWhatsAppNumber("+1 555 123 4567"))
+        // Too few digits → not a number.
+        assertNull(ActionParse.toWhatsAppNumber("123"))
+    }
+
+    @Test fun messageBody() {
+        assertEquals("selam", ActionParse.messageBody("Ahmet'e yaz: selam"))
+        assertEquals("selam nasılsın", ActionParse.messageBody("Ahmet'e whatsapptan yaz selam nasılsın"))
+        assertEquals("gelsene", ActionParse.messageBody("Ali'ye gönder gelsene"))
+        // No colon and no body after the verb → null.
+        assertNull(ActionParse.messageBody("Ahmet'e yaz"))
+        assertNull(ActionParse.messageBody("Ahmet'e whatsapptan mesaj at"))
+    }
 }

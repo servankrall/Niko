@@ -242,6 +242,42 @@ class OfflineCommandParserTest {
     }
 
     @Test
+    fun whatsAppByName() {
+        val cmd = parser.parse("WhatsApp'tan Ahmet'e yaz: selam")
+        assertTrue(cmd is OfflineCommand.WhatsAppMessage)
+        cmd as OfflineCommand.WhatsAppMessage
+        assertFalse(cmd.isNumber)
+        assertEquals("Ahmet", cmd.target)
+        assertEquals("selam", cmd.body)
+    }
+
+    @Test
+    fun whatsAppByNameJoinedSuffix() {
+        // STT often writes "whatsapptan" joined; the channel word must not leak into the name.
+        val cmd = parser.parse("Ahmet'e whatsapptan mesaj at: gelsene")
+        assertTrue(cmd is OfflineCommand.WhatsAppMessage)
+        cmd as OfflineCommand.WhatsAppMessage
+        assertFalse(cmd.isNumber)
+        assertEquals("Ahmet", cmd.target)
+        assertEquals("gelsene", cmd.body)
+    }
+
+    @Test
+    fun whatsAppByNumber() {
+        val cmd = parser.parse("WhatsApp'tan 0555 123 45 67 yaz: merhaba")
+        assertTrue(cmd is OfflineCommand.WhatsAppMessage)
+        cmd as OfflineCommand.WhatsAppMessage
+        assertTrue(cmd.isNumber)
+        assertEquals("merhaba", cmd.body)
+    }
+
+    @Test
+    fun whatsAppNotRoutedToSms() {
+        // A WhatsApp phrase must never fall through to the SMS branch.
+        assertTrue(parser.parse("Ahmet'e vatsaptan mesaj at: selam") is OfflineCommand.WhatsAppMessage)
+    }
+
+    @Test
     fun volumeUp() {
         assertTrue(parser.parse("sesi aç") is OfflineCommand.SetVolume)
     }

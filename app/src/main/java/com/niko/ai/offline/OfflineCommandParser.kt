@@ -517,7 +517,12 @@ class OfflineCommandParser {
     private val actionFillers = setOf(
         "bana", "niko", "lutfen", "hemen", "bir", "su", "suna", "sunu", "ona", "hey", "ya",
         "yeni", "arkadasim", "telefon", "numara", "numarasini", "numarayi",
+        // App/channel words that precede a recipient name, so they are not read as part of it.
+        "whatsapp", "vatsap", "watsap", "sms", "mesaj", "mesaji",
     )
+
+    // Channel words matched by prefix too, so a joined suffix ("whatsapptan") is still dropped.
+    private val appChannelWords = listOf("whatsapp", "vatsap", "watsap")
 
     /**
      * Real device actions (timer, alarm, calendar, call, SMS, WhatsApp, email, navigate, web
@@ -596,10 +601,10 @@ class OfflineCommandParser {
             return OfflineCommand.AddCalendarEvent(calendarTitle(raw), begin, begin + 60 * 60 * 1000L)
         }
 
-        // SMS: "Ali'ye mesaj at: ..."
+        // SMS: "Ali'ye mesaj at: ..." (WhatsApp variants are handled by the next block).
         if ((n.contains("mesaj") || n.contains("sms")) &&
             (n.contains("at") || n.contains("gonder") || n.contains("yaz") || n.contains("yolla")) &&
-            !n.contains("whatsapp")
+            !n.contains("whatsapp") && !n.contains("vatsap") && !n.contains("watsap")
         ) {
             val body = ActionParse.bodyAfterColon(raw) ?: ""
             ActionParse.phoneNumberIn(raw)?.let { return OfflineCommand.SendSms(it, true, body) }
@@ -608,14 +613,15 @@ class OfflineCommandParser {
             }
         }
 
-        // WhatsApp (needs a number for wa.me): "whatsapp'tan 0555...'e yaz: ..."
-        if (n.contains("whatsapp") &&
-            (n.contains("yaz") || n.contains("mesaj") || n.contains("gonder") || n.contains("at"))
+        // WhatsApp: "whatsapp'tan 0555...'e yaz: ...", "Ahmet'e whatsapptan mesaj at: ..."
+        if ((n.contains("whatsapp") || n.contains("vatsap") || n.contains("watsap")) &&
+            (n.contains("yaz") || n.contains("mesaj") || n.contains("gonder") ||
+                n.contains("at") || n.contains("yolla") || n.contains("ilet"))
         ) {
-            val body = ActionParse.bodyAfterColon(raw) ?: ""
+            val body = ActionParse.messageBody(raw) ?: ""
             ActionParse.phoneNumberIn(raw)?.let { return OfflineCommand.WhatsAppMessage(it, true, body) }
-            rawTokensBefore(raw, setOf("yaz", "mesaj"), 2)?.let {
-                return OfflineCommand.WhatsAppMessage(it, false, body)
+            rawTokensBefore(raw, setOf("yaz", "mesaj", "mesaji", "gonder", "at", "yolla", "ilet"), 3)?.let {
+                return OfflineCommand.WhatsAppMessage(ActionParse.stripDative(it), false, body)
             }
         }
 
@@ -808,7 +814,12 @@ class OfflineCommandParser {
         val words = raw.trim().split(Regex("\\s+"))
         val idx = words.indexOfFirst { it.normalizeTr().trim('.', ',', '!', '?', ':') in verbs }
         if (idx <= 0) return null
-        val before = words.take(idx).filterNot { it.normalizeTr() in actionFillers }
+        val before = words.take(idx).filterNot { w ->
+            // Drop the apostrophe clause ("whatsapp'tan" → "whatsapp") and also match a suffix STT
+            // joined on ("whatsapptan"), so channel words never leak into the recipient name.
+            val t = w.normalizeTr().substringBefore('\'')
+            t in actionFillers || appChannelWords.any { t.startsWith(it) }
+        }
         if (before.isEmpty() || before.size > maxWords) return null
         return before.joinToString(" ").trim()
     }
