@@ -15,6 +15,11 @@ import com.niko.ai.domain.repository.ReminderRepository
 import com.niko.ai.domain.repository.SettingsRepository
 import com.niko.ai.intelligence.PersonaProfile
 import com.niko.ai.offline.tools.DateCalc
+import com.niko.ai.offline.tools.FinanceCalc
+import com.niko.ai.offline.tools.HealthCalc
+import com.niko.ai.offline.tools.MathExtras
+import com.niko.ai.offline.tools.Motivation
+import com.niko.ai.offline.tools.NumberFun
 import com.niko.ai.offline.tools.PasswordGenerator
 import com.niko.ai.offline.tools.RandomPlay
 import com.niko.ai.offline.tools.UnitConverter
@@ -342,6 +347,157 @@ class OfflineCommandExecutor(
             CommandResult("İşte güçlü bir şifre:\n$pw\n\nBunu güvenli bir yere kaydet; ekranda bırakma.")
         }
 
+        is OfflineCommand.PercentOf ->
+            CommandResult(
+                "${formatNumber(command.whole)} sayısının yüzde ${formatNumber(command.percent)}'i = " +
+                    formatNumber(MathExtras.percentOf(command.whole, command.percent)),
+            )
+
+        is OfflineCommand.WhatPercent -> {
+            val r = MathExtras.whatPercent(command.part, command.whole)
+            if (r == null) {
+                CommandResult("Sıfıra bölemem.", success = false)
+            } else {
+                CommandResult(
+                    "${formatNumber(command.part)}, ${formatNumber(command.whole)} sayısının yüzde " +
+                        "${formatNumber(r)}'idir.",
+                )
+            }
+        }
+
+        is OfflineCommand.PercentChange -> {
+            val r = MathExtras.percentChange(command.from, command.to)
+            if (r == null) {
+                CommandResult("Sıfırdan değişim oranı hesaplanamaz.", success = false)
+            } else {
+                val yon = if (r >= 0) "artış" else "azalış"
+                CommandResult(
+                    "${formatNumber(command.from)} → ${formatNumber(command.to)}: yüzde " +
+                        "${formatNumber(kotlin.math.abs(r))} $yon.",
+                )
+            }
+        }
+
+        is OfflineCommand.SquareRoot -> {
+            val r = MathExtras.squareRoot(command.value)
+            if (r == null) {
+                CommandResult("Negatif sayının karekökü yok (gerçek sayılarda).", success = false)
+            } else {
+                CommandResult("√${formatNumber(command.value)} = ${formatNumber(r)}")
+            }
+        }
+
+        is OfflineCommand.Power ->
+            CommandResult(
+                "${formatNumber(command.base)}^${formatNumber(command.exponent)} = " +
+                    formatNumber(MathExtras.power(command.base, command.exponent)),
+            )
+
+        is OfflineCommand.Factorial -> {
+            val r = MathExtras.factorial(command.n)
+            if (r == null) {
+                CommandResult("Faktöriyeli 0 ile 20 arasında hesaplayabilirim.", success = false)
+            } else {
+                CommandResult("${command.n}! = $r")
+            }
+        }
+
+        is OfflineCommand.Average -> {
+            val r = MathExtras.average(command.values)
+            if (r == null) {
+                CommandResult("Ortalaması alınacak sayı bulamadım.", success = false)
+            } else {
+                CommandResult("Ortalama = ${formatNumber(r)}")
+            }
+        }
+
+        is OfflineCommand.SplitBill -> {
+            val s = FinanceCalc.splitBill(command.total, command.people, command.tipPercent)
+            if (s == null) {
+                CommandResult("Bunu bölemedim; kişi sayısını kontrol et.", success = false)
+            } else {
+                val tipNote = if (command.tipPercent > 0) {
+                    " (yüzde ${formatNumber(command.tipPercent)} bahşiş dâhil, toplam ${formatNumber(s.totalWithTip)})"
+                } else {
+                    ""
+                }
+                CommandResult("Kişi başı ${formatNumber(s.perPerson)}$tipNote.")
+            }
+        }
+
+        is OfflineCommand.Discount -> {
+            val d = FinanceCalc.applyDiscount(command.price, command.percent)
+            if (d == null) {
+                CommandResult("İndirimi hesaplayamadım.", success = false)
+            } else {
+                CommandResult(
+                    "Yüzde ${formatNumber(command.percent)} indirimle fiyat ${formatNumber(d.finalPrice)} " +
+                        "(${formatNumber(d.saved)} tasarruf).",
+                )
+            }
+        }
+
+        is OfflineCommand.BmiQuery -> {
+            val b = HealthCalc.bmi(command.weightKg, command.heightCm)
+            if (b == null) {
+                CommandResult("Boy ve kiloyu anlayamadım.", success = false)
+            } else {
+                CommandResult(
+                    "Vücut kitle indeksin ${formatNumber(b.value)} — ${b.category}. (Bu tıbbi tavsiye değildir.)",
+                )
+            }
+        }
+
+        is OfflineCommand.AgeFromDate -> {
+            val birth = runCatching { LocalDate.of(command.year, command.month, command.day) }.getOrNull()
+            val age = birth?.let { HealthCalc.ageInYears(it, LocalDate.now()) }
+            if (age == null) {
+                CommandResult("Bu doğum tarihini anlayamadım.", success = false)
+            } else {
+                CommandResult("$age yaşındasın.")
+            }
+        }
+
+        is OfflineCommand.AgeFromYear -> {
+            val age = LocalDate.now().year - command.year
+            if (age < 0 || age > 150) {
+                CommandResult("Bu yılı anlayamadım.", success = false)
+            } else {
+                CommandResult("Bu yıl $age yaşına bastın ya da basacaksın (doğum gününe göre değişir).")
+            }
+        }
+
+        is OfflineCommand.ToRoman -> {
+            val r = NumberFun.toRoman(command.value)
+            if (r == null) {
+                CommandResult("Roma rakamlarını 1 ile 3999 arasında yazabilirim.", success = false)
+            } else {
+                CommandResult("${command.value} = $r")
+            }
+        }
+
+        is OfflineCommand.FromRoman -> {
+            val r = NumberFun.fromRoman(command.roman)
+            if (r == null) {
+                CommandResult("Bu geçerli bir Roma rakamı değil.", success = false)
+            } else {
+                CommandResult("${command.roman.uppercase()} = $r")
+            }
+        }
+
+        is OfflineCommand.NumberToWords -> {
+            val r = NumberFun.toTurkishWords(command.value)
+            if (r == null) {
+                CommandResult("Bu sayıyı yazıya çeviremedim.", success = false)
+            } else {
+                CommandResult("${command.value} = $r")
+            }
+        }
+
+        OfflineCommand.Motivate -> CommandResult(Motivation.random(secureRandom()), source = ResponseSource.OFFLINE)
+
+        OfflineCommand.Examples -> CommandResult(EXAMPLES_TR, source = ResponseSource.OFFLINE)
+
         OfflineCommand.Capabilities -> CommandResult(CAPABILITIES_TR, source = ResponseSource.OFFLINE)
 
         is OfflineCommand.SetPreference -> {
@@ -408,10 +564,28 @@ class OfflineCommandExecutor(
         private const val CAPABILITIES_TR =
             "İnternet olmadan da şunları yapabilirim: saati ve tarihi söylerim, hesap yaparım, " +
                 "birim çeviririm (5 km kaç mil, 100 santigrat kaç fahrenheit), zar atar / yazı tura " +
-                "atarım, rastgele sayı tutarım, aralarından seçerim, bir tarihe kaç gün kaldığını " +
-                "hesaplarım, güçlü şifre üretirim, hatırlatıcı kurarım, notlarını ve projelerini " +
+                "atarım, rastgele sayı tutarım, aralarından seçerim, yüzde/karekök/üs/faktöriyel ve " +
+                "ortalama hesaplarım, hesabı kişilere bölerim, indirim hesaplarım, vücut kitle " +
+                "indeksi ve yaş hesaplarım, Roma rakamına ve sayıları yazıya çeviririm, bir tarihe " +
+                "kaç gün kaldığını hesaplarım, güçlü şifre üretirim, seni motive ederim, " +
+                "hatırlatıcı kurarım, notlarını ve projelerini " +
                 "saklarım, pil/depolama/bağlantı durumunu söylerim, feneri açıp kapatırım ve " +
                 "uygulamaları açarım. İnternet varken yapay zekâ ile sohbet eder, araştırma yapar " +
                 "ve daha fazlasını yaparım."
+
+        private const val EXAMPLES_TR =
+            "Bana şöyle şeyler diyebilirsin:\n" +
+                "• \"Saat kaç\", \"bugün ayın kaçı\"\n" +
+                "• \"125 çarpı 8\", \"karekök 144\", \"5 üzeri 3\", \"10 faktöriyel\"\n" +
+                "• \"100'ün yüzde 20'si\", \"ortalama 10 20 30\"\n" +
+                "• \"5 km kaç mil\", \"100 santigrat kaç fahrenheit\"\n" +
+                "• \"150 lira 3 kişi böl\", \"500 liralık üründe yüzde 30 indirim\"\n" +
+                "• \"boyum 180 kilom 75\", \"1998 doğumluyum kaç yaşındayım\"\n" +
+                "• \"2024 roma rakamı\", \"1234 yazıyla\"\n" +
+                "• \"zar at\", \"yazı tura at\", \"1 ile 100 arası sayı tut\"\n" +
+                "• \"yılbaşına kaç gün\", \"15 gün sonra hangi gün\"\n" +
+                "• \"güçlü şifre üret\", \"beni motive et\"\n" +
+                "• \"feneri aç\", \"pil durumu\", \"Trendyol'u aç\"\n" +
+                "• \"bana not al...\", \"yarın 9'da toplantıyı hatırlat\""
     }
 }

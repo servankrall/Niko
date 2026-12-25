@@ -2,6 +2,7 @@ package com.niko.ai.offline
 
 import com.niko.ai.core.normalizeTr
 import com.niko.ai.offline.tools.DateCalc
+import com.niko.ai.offline.tools.NumberFun
 import com.niko.ai.offline.tools.UnitConverter
 import com.niko.ai.domain.model.Personality
 import com.niko.ai.domain.model.ResponseLength
@@ -330,6 +331,113 @@ class OfflineCommandParser {
             }
         }
 
+        // Encouragement
+        if (n.contains("motive") || n.contains("motivasyon") || n.contains("ilham ver") ||
+            n.contains("moralim bozuk") || n.contains("pes etmek") || n.contains("yorgunum") ||
+            (n.contains("ders") && (n.contains("calisam") || n.contains("sikil") || n.contains("isteksiz")))
+        ) {
+            return OfflineCommand.Motivate
+        }
+
+        // Example phrases / discovery
+        if ((n.contains("ornek") && (n.contains("ver") || n.contains("goster") || n.contains("soyle"))) ||
+            n.contains("ne diyebilirim") || n.contains("neler diyebilirim") || n.contains("neler soyleyebilirim")
+        ) {
+            return OfflineCommand.Examples
+        }
+
+        // Body-mass index: "boyum 180 kilom 75"
+        if ((n.contains("boy") && (n.contains("kilo") || n.contains("kg"))) ||
+            n.contains("vucut kitle") || n.contains("kitle indeksi") || n.contains("vki")
+        ) {
+            val height = numberNearKeyword(n, listOf("boy[a-z]*"))
+            val weight = numberNearKeyword(n, listOf("kilo[a-z]*", "kg", "agirlig[a-z]*", "agirlik"))
+            if (height != null && weight != null) {
+                val cm = if (height in 1.2..2.5) height * 100 else height
+                return OfflineCommand.BmiQuery(weight, cm)
+            }
+        }
+
+        // Age: "15 mart 2000 kaç yaşında" / "1998 doğumluyum"
+        if (n.contains("yasinda") || n.contains("yasimda") || n.contains("dogumlu") || n.contains("kac yas")) {
+            Regex("(\\d{1,2})[./](\\d{1,2})[./](\\d{4})").find(n)?.let {
+                return OfflineCommand.AgeFromDate(
+                    year = it.groupValues[3].toInt(),
+                    month = it.groupValues[2].toInt(),
+                    day = it.groupValues[1].toInt(),
+                )
+            }
+            Regex("(\\d{1,2})\\s+([a-z]+)\\s+(\\d{4})").find(n)?.let { m ->
+                val mon = DateCalc.monthFromTr(m.groupValues[2])
+                if (mon != null) {
+                    return OfflineCommand.AgeFromDate(m.groupValues[3].toInt(), mon, m.groupValues[1].toInt())
+                }
+            }
+            Regex("\\b(19\\d{2}|20\\d{2})\\b").find(n)?.let {
+                return OfflineCommand.AgeFromYear(it.groupValues[1].toInt())
+            }
+        }
+
+        // Split a bill: "150 lira 3 kişi böl" (+ optional "yüzde 10 bahşiş")
+        if (n.contains("kisi") && (n.contains("bol") || n.contains("hesab") || n.contains("hesap") || n.contains("paylas"))) {
+            val tip = if (n.contains("bahsis") || n.contains("tip")) {
+                Regex("yuzde (\\d+)").find(n)?.groupValues?.get(1)?.toDouble() ?: 0.0
+            } else {
+                0.0
+            }
+            val nums = allNumbers(n).toMutableList()
+            if (tip > 0) nums.remove(tip)
+            if (nums.size >= 2) return OfflineCommand.SplitBill(nums[0], nums[1].toInt(), tip)
+        }
+
+        // Discount: "500 liralık üründe yüzde 30 indirim"
+        if (n.contains("indirim")) {
+            val pct = Regex("yuzde (\\d+(?:[.,]\\d+)?)").find(n)?.groupValues?.get(1)?.replace(',', '.')?.toDouble()
+            val price = allNumbers(n).firstOrNull { it != pct }
+            if (price != null && pct != null) return OfflineCommand.Discount(price, pct)
+        }
+
+        // Percentages: "100'ün yüzde 20'si", "30 150'nin yüzde kaçı", "100'den 150'ye yüzde değişim"
+        if (n.contains("yuzde")) {
+            val nums = allNumbers(n)
+            if (nums.size >= 2) {
+                return when {
+                    n.contains("degisim") || n.contains("artis") || n.contains("azal") ->
+                        OfflineCommand.PercentChange(nums[0], nums[1])
+                    n.contains("yuzde kac") || n.contains("yuzde kaci") ->
+                        OfflineCommand.WhatPercent(nums[0], nums[1])
+                    else -> OfflineCommand.PercentOf(nums[0], nums[1])
+                }
+            }
+        }
+
+        // Roman numerals: "2024 roma rakamı" / "MCMXCIV roma rakamı kaç"
+        if (n.contains("roma")) {
+            firstNumber(n)?.let { return OfflineCommand.ToRoman(it.toInt()) }
+            val romanToken = toks.firstOrNull { it.length >= 2 && NumberFun.fromRoman(it) != null }
+            if (romanToken != null) return OfflineCommand.FromRoman(romanToken)
+        }
+
+        // Number to Turkish words: "1234 yazıyla"
+        if (n.contains("yaziyla") || n.contains("yazi ile") || n.contains("yaziya dok") || n.contains("harfle")) {
+            firstNumber(n)?.let {
+                val v = it.toLong()
+                if (v in 0..999_999_999_999L) return OfflineCommand.NumberToWords(v)
+            }
+        }
+
+        // Square root / power / factorial / average
+        if (n.contains("karekok")) firstNumber(n)?.let { return OfflineCommand.SquareRoot(it) }
+        if (n.contains("faktoriyel")) firstNumber(n)?.let { return OfflineCommand.Factorial(it.toInt()) }
+        if (n.contains("uzeri") || n.contains("ussu")) {
+            val nums = allNumbers(n)
+            if (nums.size >= 2) return OfflineCommand.Power(nums[0], nums[1])
+        }
+        if (n.contains("ortalama")) {
+            val nums = allNumbers(n)
+            if (nums.size >= 2) return OfflineCommand.Average(nums)
+        }
+
         // Date math — not when it's actually a reminder ("... hatırlat")
         if (!n.contains("hatirlat")) {
             Regex("(\\d+)\\s*gun sonra").find(n)?.let {
@@ -361,6 +469,15 @@ class OfflineCommandParser {
 
     private fun allNumbers(n: String): List<Double> =
         Regex("\\d+([.,]\\d+)?").findAll(n).map { it.value.replace(',', '.').toDouble() }.toList()
+
+    /** Finds a number written just before or just after any of the given keyword patterns. */
+    private fun numberNearKeyword(n: String, keywords: List<String>): Double? {
+        for (kw in keywords) {
+            Regex("$kw\\s*(\\d+(?:[.,]\\d+)?)").find(n)?.let { return it.groupValues[1].replace(',', '.').toDouble() }
+            Regex("(\\d+(?:[.,]\\d+)?)\\s*$kw").find(n)?.let { return it.groupValues[1].replace(',', '.').toDouble() }
+        }
+        return null
+    }
 
     private fun monthTokenIn(toks: List<String>): String? {
         val names = setOf(

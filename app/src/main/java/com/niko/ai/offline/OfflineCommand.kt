@@ -73,6 +73,48 @@ sealed interface OfflineCommand {
     data class DateAfterDays(val days: Long) : OfflineCommand
     /** "güçlü şifre üret", "16 haneli parola oluştur" — generate a strong password. */
     data class GeneratePassword(val length: Int, val symbols: Boolean) : OfflineCommand
+
+    // --- Everyday math & money ---
+    /** "100'ün yüzde 20'si" — a percentage of a number. */
+    data class PercentOf(val whole: Double, val percent: Double) : OfflineCommand
+    /** "30, 150'nin yüzde kaçı" — what percent part is of whole. */
+    data class WhatPercent(val part: Double, val whole: Double) : OfflineCommand
+    /** "100'den 150'ye yüzde değişim" — percentage change. */
+    data class PercentChange(val from: Double, val to: Double) : OfflineCommand
+    /** "karekök 144" — square root. */
+    data class SquareRoot(val value: Double) : OfflineCommand
+    /** "5 üzeri 3" — exponent. */
+    data class Power(val base: Double, val exponent: Double) : OfflineCommand
+    /** "10 faktöriyel" — factorial. */
+    data class Factorial(val n: Int) : OfflineCommand
+    /** "ortalama 10 20 30" — arithmetic mean. */
+    data class Average(val values: List<Double>) : OfflineCommand
+    /** "150 lira 3 kişi böl" (optional "yüzde 10 bahşiş") — split a bill. */
+    data class SplitBill(val total: Double, val people: Int, val tipPercent: Double) : OfflineCommand
+    /** "500 liralık üründe yüzde 30 indirim" — discounted price. */
+    data class Discount(val price: Double, val percent: Double) : OfflineCommand
+
+    // --- Health ---
+    /** "boyum 180 kilom 75" — body-mass index. */
+    data class BmiQuery(val weightKg: Double, val heightCm: Double) : OfflineCommand
+    /** "15 Mart 2000 kaç yaşında" — age from a full birth date. */
+    data class AgeFromDate(val year: Int, val month: Int, val day: Int) : OfflineCommand
+    /** "1998 doğumluyum kaç yaşındayım" — approximate age from birth year. */
+    data class AgeFromYear(val year: Int) : OfflineCommand
+
+    // --- Number fun ---
+    /** "2024 roma rakamı" — integer to Roman numerals. */
+    data class ToRoman(val value: Int) : OfflineCommand
+    /** "MCMXCIV kaç" — Roman numerals to integer. */
+    data class FromRoman(val roman: String) : OfflineCommand
+    /** "1234 yazıyla" — write a number out in Turkish words. */
+    data class NumberToWords(val value: Long) : OfflineCommand
+
+    // --- Encouragement & discovery ---
+    /** "beni motive et", "moralim bozuk" — an encouraging line. */
+    data object Motivate : OfflineCommand
+    /** "örnek ver", "neler diyebilirim" — show example phrases. */
+    data object Examples : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

@@ -115,6 +115,91 @@ class OfflineCommandParserTest {
         assertTrue(parser.parse("güçlü şifre üret") is OfflineCommand.GeneratePassword)
     }
 
+    // --- Math, money, health, number fun ---
+
+    @Test
+    fun percentOf() {
+        assertTrue(parser.parse("100'ün yüzde 20'si") is OfflineCommand.PercentOf)
+    }
+
+    @Test
+    fun whatPercent() {
+        assertTrue(parser.parse("30, 150'nin yüzde kaçı") is OfflineCommand.WhatPercent)
+    }
+
+    @Test
+    fun squareRoot() {
+        assertTrue(parser.parse("karekök 144") is OfflineCommand.SquareRoot)
+    }
+
+    @Test
+    fun powerParse() {
+        assertTrue(parser.parse("5 üzeri 3") is OfflineCommand.Power)
+    }
+
+    @Test
+    fun factorialParse() {
+        assertTrue(parser.parse("10 faktöriyel") is OfflineCommand.Factorial)
+    }
+
+    @Test
+    fun averageParse() {
+        assertTrue(parser.parse("ortalama 10 20 30") is OfflineCommand.Average)
+    }
+
+    @Test
+    fun splitBillParse() {
+        val cmd = parser.parse("150 lira 3 kişi böl")
+        assertTrue(cmd is OfflineCommand.SplitBill)
+        assertEquals(3, (cmd as OfflineCommand.SplitBill).people)
+    }
+
+    @Test
+    fun discountParse() {
+        assertTrue(parser.parse("500 liralık üründe yüzde 30 indirim") is OfflineCommand.Discount)
+    }
+
+    @Test
+    fun bmiParse() {
+        assertTrue(parser.parse("boyum 180 kilom 75") is OfflineCommand.BmiQuery)
+    }
+
+    @Test
+    fun ageFromYearParse() {
+        assertTrue(parser.parse("1998 doğumluyum kaç yaşındayım") is OfflineCommand.AgeFromYear)
+    }
+
+    @Test
+    fun ageFromDateParse() {
+        assertTrue(parser.parse("15 mart 2000 kaç yaşında") is OfflineCommand.AgeFromDate)
+    }
+
+    @Test
+    fun toRomanParse() {
+        assertTrue(parser.parse("2024 roma rakamı") is OfflineCommand.ToRoman)
+    }
+
+    @Test
+    fun numberToWordsParse() {
+        assertTrue(parser.parse("1234 yazıyla") is OfflineCommand.NumberToWords)
+    }
+
+    @Test
+    fun motivateParse() {
+        assertTrue(parser.parse("beni motive et") is OfflineCommand.Motivate)
+    }
+
+    @Test
+    fun studyPhraseIsNotMotivate() {
+        // The wake/standing phrase "ders çalışıyorum" must NOT be hijacked as a motivation request.
+        assertFalse(parser.parse("ders çalışıyorum") is OfflineCommand.Motivate)
+    }
+
+    @Test
+    fun examplesParse() {
+        assertTrue(parser.parse("bana örnek ver") is OfflineCommand.Examples)
+    }
+
     @Test
     fun createReminder() {
         assertTrue(parser.parse("bana yarın saat 9'da toplantıyı hatırlat") is OfflineCommand.CreateReminder)
