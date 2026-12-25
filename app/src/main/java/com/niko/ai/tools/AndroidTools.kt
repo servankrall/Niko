@@ -1,8 +1,14 @@
 package com.niko.ai.tools
 
+import android.Manifest
+import android.app.SearchManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -11,9 +17,12 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.Formatter
+import androidx.core.content.ContextCompat
 import com.niko.ai.offline.AppTarget
 
 data class BatteryInfo(val percent: Int, val charging: Boolean)
@@ -161,5 +170,176 @@ class AndroidTools(context: Context) {
     fun deviceSummary(): String {
         val model = "${Build.MANUFACTURER} ${Build.MODEL}"
         return "$model · Android ${Build.VERSION.RELEASE}"
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Real device actions (5.0). Each builds an official Android intent/service call and reports a
+    // genuine success/failure — nothing is faked, and nothing destructive runs without the user's
+    // own confirmation (calls open the dialer, messages open the composer prefilled, etc.).
+    // ---------------------------------------------------------------------------------------------
+
+    /** Shared launcher: adds NEW_TASK and only starts an activity that something can handle. */
+    private fun launch(intent: Intent): Boolean = runCatching {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.resolveActivity(appContext.packageManager) != null) {
+            appContext.startActivity(intent)
+            true
+        } else {
+            false
+        }
+    }.getOrDefault(false)
+
+    /** Starts a countdown timer in the system clock app (no UI prompt — it just starts). */
+    fun setTimer(seconds: Int, label: String): Boolean {
+        if (seconds <= 0) return false
+        val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+            putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+            putExtra(AlarmClock.EXTRA_MESSAGE, label)
+            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        }
+        return launch(intent)
+    }
+
+    /** Opens the dialer prefilled with [number]. The user taps call — we never auto-dial. */
+    fun dial(number: String): Boolean =
+        launch(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
+    /** Looks up a contact's primary phone number by (fuzzy) display name. Needs READ_CONTACTS. */
+    fun lookupContactNumber(name: String): String? {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+        val resolver = appContext.contentResolver
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+        )
+        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        return runCatching {
+            resolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                selection,
+                arrayOf("%$name%"),
+                null,
+            )?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    fun hasContactsPermission(): Boolean =
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Opens the messaging composer prefilled with recipient and body — the user sends it. */
+    fun composeSms(number: String, body: String): Boolean {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).apply {
+            putExtra("sms_body", body)
+        }
+        return launch(intent)
+    }
+
+    /** Opens a WhatsApp chat with [number] (digits only, country code included) prefilled. */
+    fun whatsAppTo(number: String, body: String): Boolean {
+        val digits = number.filter { it.isDigit() }
+        if (digits.isEmpty()) return false
+        val uri = Uri.parse("https://wa.me/$digits?text=${Uri.encode(body)}")
+        return launch(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    /** Opens the email composer prefilled — the user sends it. */
+    fun composeEmail(to: String?, subject: String, body: String): Boolean {
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+            if (!to.isNullOrBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+            if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        return launch(intent)
+    }
+
+    /** Shares plain text through the system chooser. */
+    fun shareText(text: String): Boolean = runCatching {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(chooser)
+        true
+    }.getOrDefault(false)
+
+    fun openUrl(url: String): Boolean {
+        val normalized = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+        return launch(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
+    }
+
+    /** Runs a web search in the device's default engine/browser. */
+    fun webSearch(query: String): Boolean {
+        val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
+        if (launch(search)) return true
+        val url = "https://www.google.com/search?q=${Uri.encode(query)}"
+        return launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    /** Starts turn-by-turn navigation to [place]; falls back to showing it on the map. */
+    fun navigateTo(place: String): Boolean {
+        val nav = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(place)}"))
+        if (launch(nav)) return true
+        return launch(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}")))
+    }
+
+    /** Sets media volume to [percent] (0..100), showing the system volume slider. */
+    fun setMediaVolumePercent(percent: Int): Boolean {
+        val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return runCatching {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val index = (percent.coerceIn(0, 100) / 100.0 * max).toInt()
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, index, AudioManager.FLAG_SHOW_UI)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Silences (true) or restores to a moderate level (false) the media volume. */
+    fun setMediaMuted(muted: Boolean): Boolean = setMediaVolumePercent(if (muted) 0 else 50)
+
+    enum class SettingScreen { WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE }
+
+    fun openSettingScreen(screen: SettingScreen): Boolean {
+        val action = when (screen) {
+            SettingScreen.WIFI -> Settings.ACTION_WIFI_SETTINGS
+            SettingScreen.BLUETOOTH -> Settings.ACTION_BLUETOOTH_SETTINGS
+            SettingScreen.MOBILE_DATA -> Settings.ACTION_NETWORK_OPERATOR_SETTINGS
+            SettingScreen.LOCATION -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            SettingScreen.DISPLAY -> Settings.ACTION_DISPLAY_SETTINGS
+            SettingScreen.SOUND -> Settings.ACTION_SOUND_SETTINGS
+            SettingScreen.BATTERY -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+            SettingScreen.AIRPLANE -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+            SettingScreen.APPS -> Settings.ACTION_APPLICATION_SETTINGS
+            SettingScreen.DATE -> Settings.ACTION_DATE_SETTINGS
+        }
+        return launch(Intent(action))
+    }
+
+    /** Copies text to the clipboard. Returns true on success. */
+    fun copyToClipboard(label: String, text: String): Boolean {
+        val cm = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
+        return runCatching {
+            cm.setPrimaryClip(ClipData.newPlainText(label, text))
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Opens the calendar's new-event editor prefilled — the user saves it. */
+    fun addCalendarEvent(title: String, beginMillis: Long, endMillis: Long): Boolean {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.Events.TITLE, title)
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginMillis)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+        }
+        return launch(intent)
     }
 }

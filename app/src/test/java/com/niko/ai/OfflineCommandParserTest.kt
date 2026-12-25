@@ -200,6 +200,92 @@ class OfflineCommandParserTest {
         assertTrue(parser.parse("bana örnek ver") is OfflineCommand.Examples)
     }
 
+    // --- Real device actions ---
+
+    @Test
+    fun timerParse() {
+        val cmd = parser.parse("10 dakika sayaç kur")
+        assertTrue(cmd is OfflineCommand.SetTimer)
+        assertEquals(600, (cmd as OfflineCommand.SetTimer).seconds)
+    }
+
+    @Test
+    fun alarmParse() {
+        val cmd = parser.parse("sabah 7'de alarm kur")
+        assertTrue(cmd is OfflineCommand.SetAlarmClock)
+        assertEquals(7, (cmd as OfflineCommand.SetAlarmClock).hour)
+    }
+
+    @Test
+    fun callByNumber() {
+        val cmd = parser.parse("0555 123 45 67 ara")
+        assertTrue(cmd is OfflineCommand.MakeCall)
+        assertTrue((cmd as OfflineCommand.MakeCall).isNumber)
+    }
+
+    @Test
+    fun callByName() {
+        val cmd = parser.parse("annemi ara")
+        assertTrue(cmd is OfflineCommand.MakeCall)
+        assertFalse((cmd as OfflineCommand.MakeCall).isNumber)
+    }
+
+    @Test
+    fun smsParse() {
+        val cmd = parser.parse("Ahmet'e mesaj at: geliyorum")
+        assertTrue(cmd is OfflineCommand.SendSms)
+        assertEquals("geliyorum", (cmd as OfflineCommand.SendSms).body)
+    }
+
+    @Test
+    fun volumeUp() {
+        assertTrue(parser.parse("sesi aç") is OfflineCommand.SetVolume)
+    }
+
+    @Test
+    fun volumePercent() {
+        val cmd = parser.parse("sesi yüzde 30 yap")
+        assertTrue(cmd is OfflineCommand.SetVolume)
+        assertEquals(30, (cmd as OfflineCommand.SetVolume).percent)
+    }
+
+    @Test
+    fun muteParse() {
+        assertTrue(parser.parse("sesi sustur") is OfflineCommand.MuteSound)
+    }
+
+    @Test
+    fun wifiSettingsParse() {
+        val cmd = parser.parse("wifi ayarlarını aç")
+        assertTrue(cmd is OfflineCommand.OpenDeviceSetting)
+        assertEquals(com.niko.ai.offline.DeviceSetting.WIFI, (cmd as OfflineCommand.OpenDeviceSetting).screen)
+    }
+
+    @Test
+    fun navigateParse() {
+        assertTrue(parser.parse("Taksim'e yol tarifi") is OfflineCommand.Navigate)
+    }
+
+    @Test
+    fun openUrlParse() {
+        assertTrue(parser.parse("example.com'u aç") is OfflineCommand.OpenUrl)
+    }
+
+    @Test
+    fun shareTextParse() {
+        assertTrue(parser.parse("şunu paylaş: merhaba dünya") is OfflineCommand.ShareText)
+    }
+
+    @Test
+    fun copyTextParse() {
+        assertTrue(parser.parse("şunu kopyala: abc123") is OfflineCommand.CopyText)
+    }
+
+    @Test
+    fun calendarEventParse() {
+        assertTrue(parser.parse("yarın 15:00'te toplantı ekle") is OfflineCommand.AddCalendarEvent)
+    }
+
     @Test
     fun createReminder() {
         assertTrue(parser.parse("bana yarın saat 9'da toplantıyı hatırlat") is OfflineCommand.CreateReminder)

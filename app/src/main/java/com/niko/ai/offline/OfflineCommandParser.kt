@@ -247,6 +247,11 @@ class OfflineCommandParser {
         // --- Offline utilities: unit convert, dice, coin, random, date math, password ---
         parseUtility(raw, n)?.let { return it }
 
+        // --- Real device actions (timer, alarm, call, SMS, navigate, volume, settings...) ---
+        // Placed before the generic app-open block so "sesi aç"/"wifi aç"/"example.com'u aç" are
+        // understood as actions, not as a request to launch an app called "ses"/"wifi".
+        parseAction(raw, n)?.let { return it }
+
         // --- Open external app ---
         if (n.contains("ac") || n.contains("baslat") || n.contains("goster")) {
             for (alias in appAliases) {
@@ -507,6 +512,210 @@ class OfflineCommandParser {
         return cleaned.split(',')
             .map { it.trim().trim('?', '.', '!', ';') }
             .filter { it.isNotBlank() }
+    }
+
+    private val actionFillers = setOf(
+        "bana", "niko", "lutfen", "hemen", "bir", "su", "suna", "sunu", "ona", "hey", "ya",
+        "yeni", "arkadasim", "telefon", "numara", "numarasini", "numarayi",
+    )
+
+    /**
+     * Real device actions (timer, alarm, calendar, call, SMS, WhatsApp, email, navigate, web
+     * search, volume, settings, clipboard, share, URL). Conservative; returns null when unsure.
+     */
+    private fun parseAction(raw: String, n: String): OfflineCommand? {
+        val toks = n.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+
+        // Timer: "10 dakika sayaç/zamanlayıcı kur"
+        if (n.contains("sayac") || n.contains("zamanlayici") ||
+            ((n.contains("dakika") || n.contains("saniye")) && n.contains("say"))
+        ) {
+            ActionParse.durationToSeconds(n)?.let { return OfflineCommand.SetTimer(it, "Niko sayacı") }
+        }
+
+        // Alarm: "sabah 7'de alarm kur", "8:30 alarm kur"
+        if (toks.contains("alarm") &&
+            (n.contains("kur") || n.contains("ayarla") || n.contains("olustur") || n.contains("kurar"))
+        ) {
+            alarmTime(n)?.let { (h, m) -> return OfflineCommand.SetAlarmClock(h, m, "Niko alarmı") }
+        }
+
+        // Calendar event: "yarın 15:00'te sunum ekle"
+        if ((n.contains("takvim") || n.contains("ajanda") || n.contains("etkinlik") || n.contains("toplanti")) &&
+            (n.contains("ekle") || n.contains("olustur") || n.contains("koy"))
+        ) {
+            val begin = ReminderTimeParser.parse(raw)?.triggerAt ?: (System.currentTimeMillis() + 60 * 60 * 1000L)
+            return OfflineCommand.AddCalendarEvent(calendarTitle(raw), begin, begin + 60 * 60 * 1000L)
+        }
+
+        // SMS: "Ali'ye mesaj at: ..."
+        if ((n.contains("mesaj") || n.contains("sms")) &&
+            (n.contains("at") || n.contains("gonder") || n.contains("yaz") || n.contains("yolla")) &&
+            !n.contains("whatsapp")
+        ) {
+            val body = ActionParse.bodyAfterColon(raw) ?: ""
+            ActionParse.phoneNumberIn(raw)?.let { return OfflineCommand.SendSms(it, true, body) }
+            rawTokensBefore(raw, setOf("mesaj", "sms", "mesaji"), 2)?.let {
+                return OfflineCommand.SendSms(it, false, body)
+            }
+        }
+
+        // WhatsApp (needs a number for wa.me): "whatsapp'tan 0555...'e yaz: ..."
+        if (n.contains("whatsapp") &&
+            (n.contains("yaz") || n.contains("mesaj") || n.contains("gonder") || n.contains("at"))
+        ) {
+            val body = ActionParse.bodyAfterColon(raw) ?: ""
+            ActionParse.phoneNumberIn(raw)?.let { return OfflineCommand.WhatsAppMessage(it, true, body) }
+            rawTokensBefore(raw, setOf("yaz", "mesaj"), 2)?.let {
+                return OfflineCommand.WhatsAppMessage(it, false, body)
+            }
+        }
+
+        // Email: "mail/e-posta at ...: ..."
+        if ((n.contains("mail") || n.contains("eposta") || n.contains("e posta")) &&
+            (n.contains("at") || n.contains("gonder") || n.contains("yaz") || n.contains("yolla"))
+        ) {
+            val body = ActionParse.bodyAfterColon(raw) ?: ""
+            val to = Regex("[\\w.+-]+@[\\w-]+\\.[\\w.-]+").find(raw)?.value
+            return OfflineCommand.ComposeEmail(to, body)
+        }
+
+        // Call: "annemi ara" / "0555... ara"
+        if (toks.contains("ara") || toks.contains("arar") || toks.contains("arasana") ||
+            toks.contains("arayabilir") || n.contains("arar misin")
+        ) {
+            ActionParse.phoneNumberIn(raw)?.let { return OfflineCommand.MakeCall(it, true) }
+            rawTokensBefore(raw, setOf("ara", "arar", "arasana", "ararmisin"), 2)?.let {
+                return OfflineCommand.MakeCall(it, false)
+            }
+        }
+
+        // Navigation: "eve git", "Taksim'e yol tarifi", "navigasyon"
+        if (n.contains("yol tarifi") || n.contains("navigasyon") || n.contains("nasil giderim") ||
+            n.contains("rota") || toks.contains("git") || n.contains("giderim")
+        ) {
+            navigationPlace(raw, n)?.let { return OfflineCommand.Navigate(it) }
+        }
+
+        // Web search in the browser: "Google'da ... arat"
+        if ((n.contains("googleda") || n.contains("google da") || n.contains("internette arat") ||
+                n.contains("webde arat")) && (n.contains("ara") || n.contains("arat"))
+        ) {
+            val q = webQuery(raw)
+            if (q.isNotBlank()) return OfflineCommand.WebSearch(q)
+        }
+
+        // Mute / volume
+        if (n.contains("sustur") || n.contains("sessize") || n.contains("sessiz")) {
+            return OfflineCommand.MuteSound(true)
+        }
+        if (toks.contains("ses") || n.contains("sesi") || n.contains("ses seviyes")) {
+            Regex("yuzde (\\d+)").find(n)?.let { return OfflineCommand.SetVolume(it.groupValues[1].toInt()) }
+            Regex("% ?(\\d+)").find(n)?.let { return OfflineCommand.SetVolume(it.groupValues[1].toInt()) }
+            return when {
+                n.contains("sonuna kadar") || n.contains("full") || n.contains("maksimum") || n.contains("son ses") ->
+                    OfflineCommand.SetVolume(100)
+                n.contains("yarim") || n.contains("yariya") -> OfflineCommand.SetVolume(50)
+                n.contains("ac") || n.contains("yukselt") || n.contains("artir") -> OfflineCommand.SetVolume(80)
+                n.contains("kis") || n.contains("azalt") || n.contains("dusur") -> OfflineCommand.SetVolume(30)
+                else -> null
+            }
+        }
+
+        // System settings screens
+        val setting = when {
+            n.contains("wifi") || n.contains("wi fi") || n.contains("kablosuz ag") -> DeviceSetting.WIFI
+            n.contains("bluetooth") -> DeviceSetting.BLUETOOTH
+            n.contains("mobil veri") || n.contains("mobil data") -> DeviceSetting.MOBILE_DATA
+            n.contains("konum") || n.contains("gps") -> DeviceSetting.LOCATION
+            n.contains("parlaklik") || n.contains("ekran ayar") -> DeviceSetting.DISPLAY
+            n.contains("ucak modu") || n.contains("ucak mod") -> DeviceSetting.AIRPLANE
+            n.contains("pil ayar") || n.contains("batarya ayar") || n.contains("pil tasarruf") -> DeviceSetting.BATTERY
+            n.contains("ses ayar") -> DeviceSetting.SOUND
+            n.contains("uygulama ayar") -> DeviceSetting.APPS
+            n.contains("tarih ayar") || n.contains("saat ayar") -> DeviceSetting.DATE
+            else -> null
+        }
+        if (setting != null &&
+            (n.contains("ac") || n.contains("ayar") || n.contains("goster") || n.contains("kapat") || n.contains("git"))
+        ) {
+            return OfflineCommand.OpenDeviceSetting(setting)
+        }
+
+        // Clipboard copy: "şunu kopyala: ..."
+        if (n.contains("kopyala")) ActionParse.bodyAfterColon(raw)?.let { return OfflineCommand.CopyText(it) }
+
+        // Share text: "şunu paylaş: ..."
+        if (n.contains("paylas")) ActionParse.bodyAfterColon(raw)?.let { return OfflineCommand.ShareText(it) }
+
+        // Open a URL: "example.com'u aç", "https://..."
+        if (n.contains("ac") || n.contains("git") || n.contains("gir") || raw.contains("http")) {
+            urlIn(raw)?.let { return OfflineCommand.OpenUrl(it) }
+        }
+
+        return null
+    }
+
+    /** Extracts an alarm time from text: "7", "7:30", "sabah 7", "akşam 9" → (hour24, minute). */
+    private fun alarmTime(n: String): Pair<Int, Int>? {
+        val m = Regex("(\\d{1,2})(?:[:.](\\d{2}))?").find(n) ?: return null
+        var hour = m.groupValues[1].toInt()
+        val minute = m.groupValues[2].toIntOrNull() ?: 0
+        if (hour !in 0..23 || minute !in 0..59) return null
+        if (hour in 1..11 && (n.contains("aksam") || n.contains("ogleden sonra") || n.contains("gece") || n.contains("yatsi"))) {
+            hour += 12
+        }
+        return hour to minute
+    }
+
+    /** Raw (case/apostrophe-preserving) words right before one of [verbs], minus fillers; null if none. */
+    private fun rawTokensBefore(raw: String, verbs: Set<String>, maxWords: Int): String? {
+        val words = raw.trim().split(Regex("\\s+"))
+        val idx = words.indexOfFirst { it.normalizeTr().trim('.', ',', '!', '?', ':') in verbs }
+        if (idx <= 0) return null
+        val before = words.take(idx).filterNot { it.normalizeTr() in actionFillers }
+        if (before.isEmpty() || before.size > maxWords) return null
+        return before.joinToString(" ").trim()
+    }
+
+    private fun calendarTitle(raw: String): String {
+        var t = raw
+        listOf(
+            "takvime", "ajandaya", "ajanda", "takvim", "etkinlik", "toplantı", "toplanti",
+            "ekle", "oluştur", "olustur", "koy", "niko", "lütfen", "lutfen", "yarın", "yarin",
+            "bugün", "bugun", "saat", "sabah", "akşam", "aksam", "öğlen", "oglen",
+        ).forEach { t = t.replace(Regex("(?i)$it"), " ") }
+        t = t.replace(Regex("[\\d:]"), " ").replace(Regex("\\s+"), " ").trim()
+        return t.ifBlank { "Etkinlik" }.take(60)
+    }
+
+    private fun navigationPlace(raw: String, n: String): String? {
+        if (n.contains("git") || n.contains("giderim")) {
+            rawTokensBefore(raw, setOf("git", "gidecegim", "gidelim", "gider", "gidebilir"), 3)?.let { return it }
+        }
+        var t = raw
+        listOf(
+            "yol tarifi", "navigasyon", "nasıl giderim", "nasil giderim", "rota çiz", "rota ciz",
+            "rota", "bana", "niko", "ver", "lütfen", "lutfen", "başlat", "baslat", "nasıl", "nasil",
+        ).forEach { t = t.replace(Regex("(?i)$it"), " ") }
+        t = t.replace(Regex("\\s+"), " ").trim().trim(':', '-').trim()
+        return t.ifBlank { null }?.take(60)
+    }
+
+    private fun webQuery(raw: String): String {
+        var t = raw
+        listOf(
+            "google'da", "googleda", "google da", "google", "internette", "internetten",
+            "webde", "web de", "aratır mısın", "aratir misin", "arat", "ara", "bana", "niko",
+            "lütfen", "lutfen",
+        ).forEach { t = t.replace(Regex("(?i)$it"), " ") }
+        return t.replace(Regex("\\s+"), " ").trim().trim(':').trim()
+    }
+
+    private fun urlIn(raw: String): String? {
+        Regex("https?://\\S+").find(raw)?.let { return it.value.trimEnd('.', ',') }
+        val m = Regex("\\b[a-zA-Z0-9-]+\\.(?:com|net|org|io|dev|co|gov|edu|tr|app|me)\\b").find(raw)
+        return m?.value
     }
 
     private fun looksLikeMath(n: String): Boolean {

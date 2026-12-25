@@ -17,6 +17,9 @@
          background apps from launching an activity otherwise, so without this the user only sees a
          heads-up notification). Special permission the user grants manually in system settings. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Resolve a contact's number when the user says "annemi ara". Dangerous permission the user
+         grants at runtime; without it, Niko falls back honestly (asks for the number). -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- See the user's installed apps that have a launcher icon, so Niko can open an app the user
          names by voice ("Trendyol'u aç"). The launcher-intent query is the minimal, non-sensitive
@@ -97,6 +100,41 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="market" />
+        </intent>
+        <!-- Real device actions (5.0): make official intents resolvable on Android 11+. -->
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.INSERT" />
+            <data android:mimeType="vnd.android.cursor.dir/event" />
         </intent>
         <package android:name="com.whatsapp" />
         <package android:name="com.google.android.youtube" />

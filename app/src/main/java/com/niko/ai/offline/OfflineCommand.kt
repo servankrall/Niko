@@ -12,6 +12,11 @@ enum class AppTarget {
     WHATSAPP, YOUTUBE, INSTAGRAM, SPOTIFY,
 }
 
+/** System settings screens Niko can open (pure enum; mapped to intents in the Android layer). */
+enum class DeviceSetting {
+    WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, DISPLAY, SOUND, BATTERY, AIRPLANE, APPS, DATE,
+}
+
 /**
  * Commands Niko can fully handle on-device, with no LLM and no internet (Part 5 & 6).
  * The parser maps Turkish utterances to these; the executor performs the real action.
@@ -115,6 +120,38 @@ sealed interface OfflineCommand {
     data object Motivate : OfflineCommand
     /** "örnek ver", "neler diyebilirim" — show example phrases. */
     data object Examples : OfflineCommand
+
+    // --- Real device actions (5.0): everything below fires an official Android intent/service ---
+    /** "sabah 7'de alarm kur" — set an alarm in the clock app. */
+    data class SetAlarmClock(val hour: Int, val minute: Int, val label: String) : OfflineCommand
+    /** "10 dakika sayaç kur" — start a countdown timer. */
+    data class SetTimer(val seconds: Int, val label: String) : OfflineCommand
+    /** "annemi ara", "0555... ara" — open the dialer prefilled (user taps call). */
+    data class MakeCall(val target: String, val isNumber: Boolean) : OfflineCommand
+    /** "Ali'ye mesaj at: ..." — open the SMS composer prefilled. */
+    data class SendSms(val target: String, val isNumber: Boolean, val body: String) : OfflineCommand
+    /** "WhatsApp'tan 0555...'e yaz: ..." — open a WhatsApp chat prefilled. */
+    data class WhatsAppMessage(val target: String, val isNumber: Boolean, val body: String) : OfflineCommand
+    /** "mail at ...: ..." — open the email composer prefilled. */
+    data class ComposeEmail(val to: String?, val body: String) : OfflineCommand
+    /** "şunu paylaş: ..." — share text through the system chooser. */
+    data class ShareText(val text: String) : OfflineCommand
+    /** "example.com'u aç" — open a URL in the browser. */
+    data class OpenUrl(val url: String) : OfflineCommand
+    /** "internette ... ara" handled elsewhere; this is "Google'da ... arat" → device web search. */
+    data class WebSearch(val query: String) : OfflineCommand
+    /** "eve git", "Taksim'e yol tarifi" — start navigation. */
+    data class Navigate(val place: String) : OfflineCommand
+    /** "sesi yüzde 30 yap", "sesi aç/kıs" — set media volume. */
+    data class SetVolume(val percent: Int) : OfflineCommand
+    /** "sustur", "sesi aç" — mute/unmute media. */
+    data class MuteSound(val muted: Boolean) : OfflineCommand
+    /** "wifi ayarları", "bluetooth'u aç" — open a system settings screen. */
+    data class OpenDeviceSetting(val screen: DeviceSetting) : OfflineCommand
+    /** "şunu kopyala: ..." — copy text to the clipboard. */
+    data class CopyText(val text: String) : OfflineCommand
+    /** "yarın 15:00'te toplantı ekle" — open the calendar editor prefilled. */
+    data class AddCalendarEvent(val title: String, val beginMillis: Long, val endMillis: Long) : OfflineCommand
     data class OpenExternalApp(val target: AppTarget, val label: String) : OfflineCommand
     /** "Trendyol'u aç", "X uygulamasını aç" — open any installed app by name, resolved on-device. */
     data class OpenNamedApp(val name: String) : OfflineCommand

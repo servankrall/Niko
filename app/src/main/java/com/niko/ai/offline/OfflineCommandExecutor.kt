@@ -494,6 +494,165 @@ class OfflineCommandExecutor(
             }
         }
 
+        is OfflineCommand.SetAlarmClock -> {
+            if (tools.openSetAlarm(command.hour, command.minute, command.label)) {
+                CommandResult(String.format(TURKISH, "%02d:%02d için alarm kuruyorum.", command.hour, command.minute))
+            } else {
+                CommandResult("Alarmı kuramadım; saat uygulaması bulunamadı.", success = false)
+            }
+        }
+
+        is OfflineCommand.SetTimer -> {
+            if (tools.setTimer(command.seconds, command.label)) {
+                CommandResult("${humanDuration(command.seconds)} sayaç başlattım.")
+            } else {
+                CommandResult("Sayacı başlatamadım; saat uygulaması bulunamadı.", success = false)
+            }
+        }
+
+        is OfflineCommand.MakeCall -> {
+            val number = if (command.isNumber) command.target else tools.lookupContactNumber(command.target)
+            when {
+                number != null && tools.dial(number) ->
+                    CommandResult(if (command.isNumber) "Aranıyor: $number" else "“${command.target}” aranıyor…")
+                !command.isNumber && !tools.hasContactsPermission() ->
+                    CommandResult(
+                        "Kişiyi bulmak için rehber iznine ihtiyacım var. Ayarlardan izin verebilir " +
+                            "ya da numarayı söyleyebilirsin.",
+                        success = false,
+                    )
+                !command.isNumber ->
+                    CommandResult("“${command.target}” adını rehberde bulamadım. Numarayı söyler misin?", success = false)
+                else -> CommandResult("Aramayı başlatamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.SendSms -> {
+            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.SEND_SMS)) {
+                CommandResult("Mesaj göndermeye iznim yok.", success = false)
+            } else {
+                val number = if (command.isNumber) command.target else tools.lookupContactNumber(command.target)
+                when {
+                    number != null && tools.composeSms(number, command.body) ->
+                        CommandResult("Mesajı hazırladım; göndermek için onayla.")
+                    !command.isNumber && !tools.hasContactsPermission() ->
+                        CommandResult("Kişiyi bulmak için rehber izni gerekiyor; ya da numarayı söyle.", success = false)
+                    !command.isNumber ->
+                        CommandResult("“${command.target}” rehberde yok. Numarayı söyler misin?", success = false)
+                    else -> CommandResult("Mesaj uygulamasını açamadım.", success = false)
+                }
+            }
+        }
+
+        is OfflineCommand.WhatsAppMessage -> {
+            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.SEND_WHATSAPP)) {
+                CommandResult("WhatsApp mesajına iznim yok.", success = false)
+            } else {
+                val number = if (command.isNumber) command.target else tools.lookupContactNumber(command.target)
+                when {
+                    number != null && tools.whatsAppTo(number, command.body) ->
+                        CommandResult("WhatsApp sohbetini açıyorum; göndermek için onayla.")
+                    number == null ->
+                        CommandResult("WhatsApp için numarayı bulamadım; numarayı söyler misin?", success = false)
+                    else -> CommandResult("WhatsApp açılamadı. Kurulu mu?", success = false)
+                }
+            }
+        }
+
+        is OfflineCommand.ComposeEmail -> {
+            if (!ToolRegistry.isAllowed(ToolRegistry.ToolId.COMPOSE_EMAIL)) {
+                CommandResult("E-posta göndermeye iznim yok.", success = false)
+            } else if (tools.composeEmail(command.to, "", command.body)) {
+                CommandResult("E-postayı hazırladım; göndermek için onayla.")
+            } else {
+                CommandResult("E-posta uygulaması bulunamadı.", success = false)
+            }
+        }
+
+        is OfflineCommand.ShareText -> {
+            if (tools.shareText(command.text)) {
+                CommandResult("Paylaşım penceresini açtım.")
+            } else {
+                CommandResult("Paylaşamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.OpenUrl -> {
+            if (tools.openUrl(command.url)) {
+                CommandResult("${command.url} açılıyor.")
+            } else {
+                CommandResult("Bu bağlantıyı açamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.WebSearch -> {
+            if (tools.webSearch(command.query)) {
+                CommandResult("“${command.query}” için internette arama açıyorum.")
+            } else {
+                CommandResult("Aramayı açamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.Navigate -> {
+            if (tools.navigateTo(command.place)) {
+                CommandResult("“${command.place}” için yol tarifi açıyorum.")
+            } else {
+                CommandResult("Harita uygulaması bulunamadı.", success = false)
+            }
+        }
+
+        is OfflineCommand.SetVolume -> {
+            if (tools.setMediaVolumePercent(command.percent)) {
+                CommandResult("Ses %${command.percent.coerceIn(0, 100)} yapıldı.")
+            } else {
+                CommandResult("Ses seviyesini değiştiremedim.", success = false)
+            }
+        }
+
+        is OfflineCommand.MuteSound -> {
+            if (tools.setMediaMuted(command.muted)) {
+                CommandResult(if (command.muted) "Sesi kapattım." else "Sesi açtım.")
+            } else {
+                CommandResult("Sesi değiştiremedim.", success = false)
+            }
+        }
+
+        is OfflineCommand.OpenDeviceSetting -> {
+            val screen = when (command.screen) {
+                DeviceSetting.WIFI -> AndroidTools.SettingScreen.WIFI
+                DeviceSetting.BLUETOOTH -> AndroidTools.SettingScreen.BLUETOOTH
+                DeviceSetting.MOBILE_DATA -> AndroidTools.SettingScreen.MOBILE_DATA
+                DeviceSetting.LOCATION -> AndroidTools.SettingScreen.LOCATION
+                DeviceSetting.DISPLAY -> AndroidTools.SettingScreen.DISPLAY
+                DeviceSetting.SOUND -> AndroidTools.SettingScreen.SOUND
+                DeviceSetting.BATTERY -> AndroidTools.SettingScreen.BATTERY
+                DeviceSetting.AIRPLANE -> AndroidTools.SettingScreen.AIRPLANE
+                DeviceSetting.APPS -> AndroidTools.SettingScreen.APPS
+                DeviceSetting.DATE -> AndroidTools.SettingScreen.DATE
+            }
+            if (tools.openSettingScreen(screen)) {
+                CommandResult("İlgili ayar ekranını açıyorum.")
+            } else {
+                CommandResult("Bu ayar ekranını açamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.CopyText -> {
+            if (tools.copyToClipboard("Niko", command.text)) {
+                CommandResult("Panoya kopyaladım.")
+            } else {
+                CommandResult("Kopyalayamadım.", success = false)
+            }
+        }
+
+        is OfflineCommand.AddCalendarEvent -> {
+            if (tools.addCalendarEvent(command.title, command.beginMillis, command.endMillis)) {
+                CommandResult("“${command.title}” için takvim etkinliği açıyorum; kaydetmek için onayla.")
+            } else {
+                CommandResult("Takvim uygulaması bulunamadı.", success = false)
+            }
+        }
+
         OfflineCommand.Motivate -> CommandResult(Motivation.random(secureRandom()), source = ResponseSource.OFFLINE)
 
         OfflineCommand.Examples -> CommandResult(EXAMPLES_TR, source = ResponseSource.OFFLINE)
@@ -559,6 +718,18 @@ class OfflineCommandExecutor(
 
     /** Cryptographically strong randomness for dice/coin/number/password. */
     private fun secureRandom() = SecureRandom().asKotlinRandom()
+
+    private fun humanDuration(seconds: Int): String {
+        val h = seconds / 3600
+        val m = (seconds % 3600) / 60
+        val s = seconds % 60
+        val parts = buildList {
+            if (h > 0) add("$h saat")
+            if (m > 0) add("$m dakika")
+            if (s > 0) add("$s saniye")
+        }
+        return parts.joinToString(" ").ifBlank { "$seconds saniye" }
+    }
 
     companion object {
         private const val CAPABILITIES_TR =
